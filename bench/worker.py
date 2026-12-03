@@ -32,11 +32,11 @@ def tree_peak_mb() -> float:
 
 def handle(driver: Driver, request: dict[str, Any]) -> dict[str, Any]:
     if request["op"] == "index":
-        stats = driver.index(Path(request["repo_dir"]), request["cache_key"])
+        stats = driver.index(Path(request["repo_dir"]), request["cache_key"], bool(request.get("use_cache", True)))
         stats.peak_rss_mb = tree_peak_mb()
         return asdict(stats)
     if request["op"] == "query":
-        return asdict(driver.query(request["text"], int(request["top_k"])))
+        return asdict(driver.query(request["text"], int(request["top_k"]), str(request.get("variant", ""))))
     raise ValueError(f"unknown op {request['op']}")
 
 

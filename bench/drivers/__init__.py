@@ -32,9 +32,9 @@ class QueryResult:
 
 
 class Driver(Protocol):
-    def index(self, repo_dir: Path, cache_key: str) -> IndexStats: ...
+    def index(self, repo_dir: Path, cache_key: str, use_cache: bool = True) -> IndexStats: ...
 
-    def query(self, problem_statement: str, top_k: int = 20) -> QueryResult: ...
+    def query(self, problem_statement: str, top_k: int = 20, variant: str = "") -> QueryResult: ...
 
     def close(self) -> None: ...
 
@@ -80,8 +80,8 @@ def make(name: str) -> Driver:
         from bench.drivers.codebase_memory import CodebaseMemoryDriver
 
         return CodebaseMemoryDriver()
-    if name in ("omnigraph_brief", "omnigraph_search"):
+    if name in ("omnigraph", "omnigraph_brief", "omnigraph_search"):
         from bench.drivers.omnigraph import OmniGraphDriver
 
-        return OmniGraphDriver(name.removeprefix("omnigraph_"))
+        return OmniGraphDriver()
     raise ValueError(f"unknown driver {name!r}; choose from {', '.join(DRIVERS)}")

@@ -131,7 +131,7 @@ class CodebaseMemoryDriver:
         self.project = ""
         self.repo_dir = Path()
 
-    def index(self, repo_dir: Path, cache_key: str) -> IndexStats:
+    def index(self, repo_dir: Path, cache_key: str, use_cache: bool = True) -> IndexStats:
         exe = binary()
         if not exe.exists():
             raise RuntimeError(f"codebase-memory-mcp binary missing at {exe}; run python -m bench.drivers.codebase_memory install")
@@ -146,7 +146,7 @@ class CodebaseMemoryDriver:
         return IndexStats(seconds, int(info.get("files", 0) or 0), int(info.get("nodes", 0) or 0),
                           extra={"index_result": json.dumps(info)[:1000], "pid": self.client.proc.pid})
 
-    def query(self, problem_statement: str, top_k: int = 20) -> QueryResult:
+    def query(self, problem_statement: str, top_k: int = 20, variant: str = "") -> QueryResult:
         assert self.client is not None
         start = time.perf_counter()
         payload = self.client.tool("search_graph", {"project": self.project, "query": problem_statement, "limit": top_k * 5,

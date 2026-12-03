@@ -14,7 +14,7 @@ class Bm25Driver:
         self.files_index: BM25Okapi | None = None
         self.symbols_index: BM25Okapi | None = None
 
-    def index(self, repo_dir: Path, cache_key: str) -> IndexStats:
+    def index(self, repo_dir: Path, cache_key: str, use_cache: bool = True) -> IndexStats:
         start = time.perf_counter()
         file_docs: list[list[str]] = []
         symbol_docs: list[list[str]] = []
@@ -29,7 +29,7 @@ class Bm25Driver:
         self.symbols_index = BM25Okapi(symbol_docs or [[""]])
         return IndexStats(time.perf_counter() - start, len(self.paths), len(self.symbols))
 
-    def query(self, problem_statement: str, top_k: int = 20) -> QueryResult:
+    def query(self, problem_statement: str, top_k: int = 20, variant: str = "") -> QueryResult:
         assert self.files_index is not None and self.symbols_index is not None
         start = time.perf_counter()
         words = tokens(problem_statement)

@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import platform
 import subprocess
 import sys
@@ -45,10 +46,14 @@ def omni_commit() -> str:
     return done.stdout.strip() or "unknown"
 
 
-def completed(path: Path) -> set[str]:
+def read_rows(path: Path) -> list[dict[str, Any]]:
     if not path.exists():
-        return set()
-    return {json.loads(line)["instance_id"] for line in path.read_text(encoding="utf-8").splitlines() if line.strip()}
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def completed(path: Path) -> set[str]:
+    return {r["instance_id"] for r in read_rows(path)}
 
 
 def append(path: Path, row: dict[str, Any]) -> None:
@@ -64,42 +69,56 @@ class Runner:
         self.meta = {"dataset_revision": revision, "omni_graph_commit": omni_commit(),
                      "omni_graph_version": version("omni-graph")}
         self.checkout: dict[str, Any] = {}
+        self.indexed: set[tuple[str, str]] = set()
 
-    def start(self, driver: str, repo_dir: Path, key: str) -> tuple[Worker, dict[str, Any] | None, str | None]:
-        worker = Worker(driver, self.out / "logs" / f"{driver}.log")
-        request = {"op": "index", "repo_dir": str(repo_dir), "cache_key": key}
+    def start(self, name: str, repo_dir: Path, key: str, use_cache: bool) -> tuple[Worker, dict[str, Any] | None, str | None]:
+        worker = Worker(name, self.out / "logs" / f"{name}.log")
+        request = {"op": "index", "repo_dir": str(repo_dir), "cache_key": key, "use_cache": use_cache}
         try:
             return worker, worker.call(request, self.args.timeout_index), None
         except (TimeoutError, RuntimeError) as error:
             worker.kill()
             return worker, None, f"index: {error}"
 
-    def query(self, worker: Worker, item: Instance) -> tuple[dict[str, Any] | None, str | None]:
-        request = {"op": "query", "text": item.problem_statement, "top_k": self.args.top_k}
+    def query(self, worker: Worker, item: Instance, variant: str) -> tuple[dict[str, Any] | None, str | None]:
+        request = {"op": "query", "text": item.problem_statement, "top_k": self.args.top_k, "variant": variant}
         try:
             return worker.call(request, self.args.timeout_query), None
         except (TimeoutError, RuntimeError) as error:
             return None, f"query: {error}"
 
     def row(self, driver: str, item: Instance, stats: dict[str, Any] | None, result: dict[str, Any] | None,
-            error: str | None) -> dict[str, Any]:
+            error: str | None, use_cache: bool) -> dict[str, Any]:
         return {"instance_id": item.instance_id, "driver": driver, "repo": item.repo, "base_commit": item.base_commit,
                 "files": (result or {}).get("files", []), "symbols": (result or {}).get("symbols", []),
                 "latency_ms": (result or {}).get("latency_ms"), "query_llm_tokens": (result or {}).get("llm_tokens", 0),
-                "query_extra": (result or {}).get("extra", {}), "index": stats, "error": error, **self.meta, **self.checkout,
-                "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S")}
+                "query_extra": (result or {}).get("extra", {}), "index": stats, "error": error, "cold_uncached": not use_cache,
+                **self.meta, **self.checkout, "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S")}
 
-    def drive(self, driver: str, repo_dir: Path, items: list[Instance]) -> None:
-        key = f"{slug(items[0].repo)}@{items[0].base_commit[:12]}"
-        worker, stats, error = self.start(driver, repo_dir, key)
-        for item in items:
-            result, query_error = self.query(worker, item) if stats else (None, error)
-            append(self.out / f"{driver}.jsonl", self.row(driver, item, stats, result, query_error))
-            if stats and query_error and worker.proc.poll() is not None:
-                worker, restarted, restart_error = self.start(driver, repo_dir, key)
-                if restarted is None:
-                    stats, error = None, restart_error
+    def use_cache(self, drivers: list[str], repo: str) -> bool:
+        # the first indexed commit of each repo (per driver, per results folder) is a true uncached cold build
+        return os.environ.get("BENCH_EMBED_CACHE") != "off" and all((d, repo) in self.indexed for d in drivers)
+
+    def drive(self, name: str, pending: dict[str, list[Instance]], repo_dir: Path) -> None:
+        first = next(iter(pending.values()))[0]
+        key, use_cache = f"{slug(first.repo)}@{first.base_commit[:12]}", self.use_cache(list(pending), first.repo)
+        worker, stats, error = self.start(name, repo_dir, key, use_cache)
+        for driver, items in pending.items():
+            for item in items:
+                result, query_error = self.query(worker, item, driver) if stats else (None, error)
+                append(self.out / f"{driver}.jsonl", self.row(driver, item, stats, result, query_error, use_cache))
+                if stats and query_error and worker.proc.poll() is not None:
+                    worker, restarted, restart_error = self.start(name, repo_dir, key, True)
+                    if restarted is None:
+                        stats, error = None, restart_error
+            self.indexed.add((driver, first.repo))
         worker.close()
+
+    def plan(self, pending: dict[str, list[Instance]]) -> list[tuple[str, dict[str, list[Instance]]]]:
+        # one OmniGraph index serves both modes; search runs first because omni_brief logs retrievals into the DB
+        shared: dict[str, list[Instance]] = {d: pending[d] for d in ("omnigraph_search", "omnigraph_brief") if d in pending}
+        solo = [(d, {d: items}) for d, items in pending.items() if d not in shared]
+        return solo + ([("omnigraph", shared)] if shared else [])
 
     def group(self, members: list[Instance], pending: dict[str, list[Instance]]) -> None:
         first = members[0]
@@ -114,15 +133,16 @@ class Runner:
         with checkout(first.repo, first.base_commit) as repo_dir:
             refs = git("-C", str(repo_dir), "for-each-ref", "--format=%(refname)").split()
             self.checkout = {"checkout_head": git("-C", str(repo_dir), "rev-parse", "HEAD").strip(), "checkout_refs": refs}
-            for driver, items in pending.items():
-                print(f"  {driver}: {len(items)} queries", flush=True)
-                self.drive(driver, repo_dir, items)
+            for name, work in self.plan(pending):
+                print(f"  {name}: {sum(len(v) for v in work.values())} queries", flush=True)
+                self.drive(name, work, repo_dir)
 
     def run(self, instances: list[Instance]) -> None:
         groups: dict[tuple[str, str], list[Instance]] = defaultdict(list)
         for item in instances:
             groups[(item.repo, item.base_commit)].append(item)
         done = {d: completed(self.out / f"{d}.jsonl") for d in self.args.drivers}
+        self.indexed = {(d, r["repo"]) for d in DRIVERS for r in read_rows(self.out / f"{d}.jsonl") if r.get("index")}
         known = read_gold(self.out / "gold.jsonl")
         for number, ((repo, sha), members) in enumerate(sorted(groups.items()), 1):
             pending = {d: [i for i in members if i.instance_id not in done[d]] for d in self.args.drivers}

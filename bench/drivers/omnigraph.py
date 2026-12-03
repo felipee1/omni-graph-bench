@@ -7,27 +7,28 @@ from typing import Any
 
 from bench.drivers import IndexStats, QueryResult
 from bench.drivers.dense import models_dir
+from bench.embed_cache import install
 
 QUERY_MAX_CHARS = 2000
 ENV = "bench"
 
 
 class OmniGraphDriver:
-    def __init__(self, mode: str) -> None:
-        self.mode = mode
+    def __init__(self) -> None:
         self.home = Path(tempfile.mkdtemp(prefix="omni-home-"))
         os.environ["OMNI_HOME"] = str(self.home)
         self.workspace = ""
         self.project = ""
         self.service: Any = None
 
-    def index(self, repo_dir: Path, cache_key: str) -> IndexStats:
+    def index(self, repo_dir: Path, cache_key: str, use_cache: bool = True) -> IndexStats:
         from omni.envs import Service
 
         (self.home / "config.toml").write_text(f'profile = "en"\nmodels_dir = "{models_dir().as_posix()}"\n',
                                                encoding="utf-8")
         start = time.perf_counter()
         self.service = Service(self.home)
+        cache = install(self.service.embedder, read=use_cache)
         report = self.service.add([repo_dir], ENV)
         seconds = time.perf_counter() - start
         self.workspace, self.project = str(repo_dir), repo_dir.name
@@ -37,14 +38,15 @@ class OmniGraphDriver:
         missing, queued = pending_embed(db, self.service.model_id)
         symbols = db.execute("SELECT COUNT(*) FROM nodes WHERE kind = 'symbol'").fetchone()[0]
         return IndexStats(seconds, int(getattr(report, "changed", 0) or 0), int(symbols),
-                          extra={"report": repr(report)[:500], "chunks_missing_vectors": missing, "embed_job_queued": queued})
+                          extra={"report": repr(report)[:500], "chunks_missing_vectors": missing, "embed_job_queued": queued,
+                                 **cache.stats()})
 
-    def query(self, problem_statement: str, top_k: int = 20) -> QueryResult:
+    def query(self, problem_statement: str, top_k: int = 20, variant: str = "") -> QueryResult:
         from omni.tools import dispatch
 
         text = problem_statement[:QUERY_MAX_CHARS]
         start = time.perf_counter()
-        if self.mode == "brief":
+        if variant == "omnigraph_brief":
             found = dispatch(self.service, "omni_brief", {"query": text, "workspace_path": self.workspace,
                                                           "intent": "debug"})
         else:
