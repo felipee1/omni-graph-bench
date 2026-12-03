@@ -67,9 +67,13 @@ uv run python -m bench.run --dataset swe_lite --report --gold patch   # our Tree
 | Driver | What it does |
 |---|---|
 | `bm25` | `rank-bm25` over files (path + content) and Tree-sitter symbols (path + name + body), with identifier-split tokens |
-| `dense` | 40-line chunks with 10-line overlap, `bge-small-en-v1.5`, cosine top-k. Files rank by best chunk; symbols are the ones overlapping ranked chunks |
+| `dense` | 20-line chunks with no overlap (~200 BGE tokens each), `bge-small-en-v1.5` (the same quantized ONNX file as OmniGraph), batch=1 (2x faster than batch=8 on CPU), cosine top-k. Files rank by best chunk; symbols are the ones overlapping ranked chunks |
 | `codebase_memory` | `codebase-memory-mcp` v0.12.1 over stdio JSON-RPC: `index_repository` (default `full` mode), then `search_graph` with `query=<problem statement>`, which is BM25 (`format=json`). HOME and cache dirs are isolated per group |
 | `omnigraph_brief` | `omni_brief(query, intent="debug")` in a temp `OMNI_HOME`; files and symbols come from `items` |
 | `omnigraph_search` | `omni_search(query, limit=20)`, the raw ranking without the brief's budget packing |
 
 OmniGraph's input schema caps queries at 2000 characters, so longer problem statements are truncated for both OmniGraph modes. Truncated queries are flagged as `query_extra.query_truncated`.
+
+## Smoke audit
+
+`python -m bench.audit --dataset <ds> --instances <ids>` runs these checks against the results folder: gold agreement, path normalization against `git ls-tree` at `base_commit`, driver health, query-length flags, leakage and duplicate rows. It also prints index and query timing for each `(repo, commit)` group.

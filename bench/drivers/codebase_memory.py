@@ -129,6 +129,7 @@ class CodebaseMemoryDriver:
         self.home = Path(tempfile.mkdtemp(prefix="cbm-home-"))
         self.client: McpClient | None = None
         self.project = ""
+        self.repo_dir = Path()
 
     def index(self, repo_dir: Path, cache_key: str) -> IndexStats:
         exe = binary()
@@ -137,6 +138,7 @@ class CodebaseMemoryDriver:
         start = time.perf_counter()
         self.client = McpClient([str(exe)], isolated_env(self.home))
         self.project = cache_key.replace("@", "-").replace(".", "-")
+        self.repo_dir = repo_dir
         result = self.client.tool("index_repository", {"repo_path": str(repo_dir), "name": self.project})
         seconds = time.perf_counter() - start
         info = result if isinstance(result, dict) else {"raw": str(result)[:500]}
@@ -155,7 +157,8 @@ class CodebaseMemoryDriver:
         symbols: list[str] = []
         for row in rows:
             path = str(row.get("file") or "").replace("\\", "/")
-            if not path:
+            # drops synthetic entries such as '<python-builtins>' that have no file in the repo
+            if not path or not (self.repo_dir / path).is_file():
                 continue
             if path not in files:
                 files.append(path)

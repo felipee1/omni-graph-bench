@@ -31,8 +31,13 @@ class OmniGraphDriver:
         report = self.service.add([repo_dir], ENV)
         seconds = time.perf_counter() - start
         self.workspace, self.project = str(repo_dir), repo_dir.name
-        return IndexStats(seconds, int(getattr(report, "changed", 0) or 0), 0,
-                          extra={"report": repr(report)[:500]})
+        from omni.autosync import pending_embed
+
+        db = self.service.db(ENV)
+        missing, queued = pending_embed(db, self.service.model_id)
+        symbols = db.execute("SELECT COUNT(*) FROM nodes WHERE kind = 'symbol'").fetchone()[0]
+        return IndexStats(seconds, int(getattr(report, "changed", 0) or 0), int(symbols),
+                          extra={"report": repr(report)[:500], "chunks_missing_vectors": missing, "embed_job_queued": queued})
 
     def query(self, problem_statement: str, top_k: int = 20) -> QueryResult:
         from omni.tools import dispatch

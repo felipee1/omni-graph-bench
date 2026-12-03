@@ -185,7 +185,7 @@ def official_gold(instance: Instance) -> Gold:
 
 
 def revision(dataset: str) -> str:
-    pin = RESULTS / dataset / "dataset_revision.txt"
+    pin = ROOT / "results" / dataset / "dataset_revision.txt"
     if pin.exists():
         return pin.read_text(encoding="utf-8").strip()
     from huggingface_hub import HfApi
@@ -196,14 +196,24 @@ def revision(dataset: str) -> str:
     return sha
 
 
-def load(dataset: str) -> list[Instance]:
-    os.environ.setdefault("HF_HOME", str(CACHE / "hf"))
-    os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
-    from datasets import load_dataset
+def raw_rows(dataset: str) -> list[dict[str, Any]]:
+    local = CACHE / "datasets" / f"{dataset}@{revision(dataset)}.jsonl"
+    if not local.exists():
+        os.environ.setdefault("HF_HOME", str(CACHE / "hf"))
+        os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+        from datasets import load_dataset
 
-    rows: Any = load_dataset(DATASETS[dataset], split="test", revision=revision(dataset))
+        rows: Any = load_dataset(DATASETS[dataset], split="test", revision=revision(dataset))
+        local.parent.mkdir(parents=True, exist_ok=True)
+        partial = local.with_suffix(".partial")
+        partial.write_text("".join(json.dumps(dict(r), default=str) + "\n" for r in rows), encoding="utf-8")
+        partial.replace(local)
+    return [json.loads(line) for line in local.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def load(dataset: str) -> list[Instance]:
     return [Instance(r["instance_id"], r["repo"], r["base_commit"], r["problem_statement"], r["patch"],
-                     list(r["edit_functions"] or [])) for r in rows]
+                     list(r["edit_functions"] or [])) for r in raw_rows(dataset)]
 
 
 def sample(instances: list[Instance], limit: int | None, seed: int) -> list[Instance]:

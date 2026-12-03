@@ -12,7 +12,7 @@ from typing import Any
 from bench.dataset import RESULTS, ROOT, Gold, Instance, gold_from_patch, load, official_gold, read_gold, sample, write_gold
 from bench.drivers import DRIVERS
 from bench.metrics import evaluate, percentile, predicted
-from bench.repos import blob_reader, checkout, mirror, slug
+from bench.repos import blob_reader, checkout, git, mirror, slug
 from bench.worker import Worker
 
 OMNI_SOURCE = ROOT.parent / "omni-graph-v2"
@@ -63,6 +63,7 @@ class Runner:
         self.out = RESULTS / args.dataset
         self.meta = {"dataset_revision": revision, "omni_graph_commit": omni_commit(),
                      "omni_graph_version": version("omni-graph")}
+        self.checkout: dict[str, Any] = {}
 
     def start(self, driver: str, repo_dir: Path, key: str) -> tuple[Worker, dict[str, Any] | None, str | None]:
         worker = Worker(driver, self.out / "logs" / f"{driver}.log")
@@ -85,7 +86,7 @@ class Runner:
         return {"instance_id": item.instance_id, "driver": driver, "repo": item.repo, "base_commit": item.base_commit,
                 "files": (result or {}).get("files", []), "symbols": (result or {}).get("symbols", []),
                 "latency_ms": (result or {}).get("latency_ms"), "query_llm_tokens": (result or {}).get("llm_tokens", 0),
-                "query_extra": (result or {}).get("extra", {}), "index": stats, "error": error, **self.meta,
+                "query_extra": (result or {}).get("extra", {}), "index": stats, "error": error, **self.meta, **self.checkout,
                 "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S")}
 
     def drive(self, driver: str, repo_dir: Path, items: list[Instance]) -> None:
@@ -111,6 +112,8 @@ class Runner:
         if not pending:
             return
         with checkout(first.repo, first.base_commit) as repo_dir:
+            refs = git("-C", str(repo_dir), "for-each-ref", "--format=%(refname)").split()
+            self.checkout = {"checkout_head": git("-C", str(repo_dir), "rev-parse", "HEAD").strip(), "checkout_refs": refs}
             for driver, items in pending.items():
                 print(f"  {driver}: {len(items)} queries", flush=True)
                 self.drive(driver, repo_dir, items)
