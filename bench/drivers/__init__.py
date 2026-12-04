@@ -9,7 +9,7 @@ from bench.symbols import Definition, definitions
 
 MAX_FILE_BYTES = 1_000_000
 SKIP_DIRS = {".git", "node_modules", ".tox", ".venv", "venv", "__pycache__", "build", "dist"}
-DRIVERS = ("bm25", "dense", "codebase_memory", "omnigraph_brief", "omnigraph_search")
+DRIVERS = ("bm25", "dense", "codebase_memory", "graphify", "omnigraph_brief", "omnigraph_search")
 
 
 @dataclass
@@ -80,6 +80,10 @@ def make(name: str) -> Driver:
         from bench.drivers.codebase_memory import CodebaseMemoryDriver
 
         return CodebaseMemoryDriver()
+    if name == "graphify":
+        from bench.drivers.graphify import GraphifyDriver
+
+        return GraphifyDriver()
     if name in ("omnigraph", "omnigraph_brief", "omnigraph_search"):
         from bench.drivers.omnigraph import OmniGraphDriver
 

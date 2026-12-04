@@ -14,6 +14,7 @@ On first use, the runner resolves each dataset's HF commit SHA and writes it to 
 ```powershell
 uv sync                                                # Python 3.12, installs omni-graph[langs] from ../omni-graph-v2 (non-editable)
 uv run python -m bench.drivers.codebase_memory check   # downloads the pinned v0.12.1 release, verifies sha256, lists MCP tools
+uv run python -m bench.drivers.graphify               # isolated venv .cache/tools/graphify-venv with graphifyy[mcp]==0.9.126
 uv run pytest; uv run ruff check .; uv run mypy
 ```
 
@@ -69,10 +70,15 @@ uv run python -m bench.run --dataset swe_lite --report --gold patch   # our Tree
 | `bm25` | `rank-bm25` over files (path + content) and Tree-sitter symbols (path + name + body), with identifier-split tokens |
 | `dense` | 20-line chunks with no overlap (~200 BGE tokens each), `bge-small-en-v1.5` (the same quantized ONNX file as OmniGraph), batch=1 (2x faster than batch=8 on CPU), cosine top-k. Files rank by best chunk; symbols are the ones overlapping ranked chunks |
 | `codebase_memory` | `codebase-memory-mcp` v0.12.1 over stdio JSON-RPC: `index_repository` (default `full` mode), then `search_graph` with `query=<problem statement>`, which is BM25 (`format=json`). HOME and cache dirs are isolated per group |
+| `graphify` | `graphifyy` 0.9.126 in its own venv: `extract --code-only` (local Tree-sitter AST, no LLM backend, no keys, dead HTTP proxy) into a temp dir, then `query_graph` over its stdio MCP server (`token_budget` 20,000). Files in the order of its `NODE` lines; symbols are the innermost definition at each node's `src`/`loc` |
 | `omnigraph_brief` | `omni_brief(query, intent="debug")` in a temp `OMNI_HOME`; files and symbols come from `items` |
 | `omnigraph_search` | `omni_search(query, limit=20)`, the raw ranking without the brief's budget packing |
 
 OmniGraph's input schema caps queries at 8000 characters (2000 before v1.3), so longer problem statements are truncated for both OmniGraph modes. Truncated queries are flagged as `query_extra.query_truncated`.
+
+## Statistics
+
+`--report` also writes `stats_<gold>.md` and `stats_<gold>.json` (`bench/stats.py`, PREREGISTRATION section 5): the scoreboard with post-hoc `(tests-dropped)` baseline rows, paired bootstrap 95% CIs (10,000 resamples, seed 42), exact McNemar for `Acc@k`, Wilcoxon signed-rank for `Recall@10`/`MRR`, and Holm over the primary family. To combine results folders, run `python -m bench.stats --dataset swe_lite --rows label=path.jsonl ...` (labels starting with `omnigraph` are treatments).
 
 ## Smoke audit
 

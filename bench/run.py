@@ -14,6 +14,7 @@ from bench.dataset import RESULTS, ROOT, Gold, Instance, gold_from_patch, load, 
 from bench.drivers import DRIVERS
 from bench.metrics import evaluate, percentile, predicted
 from bench.repos import blob_reader, checkout, git, mirror, slug
+from bench.stats import analyse
 from bench.worker import Worker
 
 OMNI_SOURCE = ROOT.parent / "omni-graph-v2"
@@ -188,6 +189,11 @@ def report(args: argparse.Namespace, instances: list[Instance]) -> dict[str, Any
     target = out / f"summary_{args.gold}.json"
     target.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=2))
+    text, found = analyse({d: read_rows(out / f"{d}.jsonl") for d in args.drivers},
+                          {iid: gold for iid, gold in golds.items() if iid in wanted})
+    (out / f"stats_{args.gold}.md").write_text(text, encoding="utf-8")
+    (out / f"stats_{args.gold}.json").write_text(json.dumps(found, indent=1) + "\n", encoding="utf-8")
+    print(text)
     return summary
 
 

@@ -12,6 +12,7 @@ dependencies = [
     "psutil>=6.0",
     "numpy>=2.0",
     "omni-graph[langs]",
+    "scipy>=1.13",
 ]
 
 [tool.uv]
@@ -36,7 +37,7 @@ python_version = "3.12"
 files = ["bench", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["rank_bm25", "datasets", "psutil", "tree_sitter_python"]
+module = ["rank_bm25", "datasets", "psutil", "tree_sitter_python", "scipy.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
