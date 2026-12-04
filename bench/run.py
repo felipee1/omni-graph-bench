@@ -26,6 +26,7 @@ def arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--limit", type=int)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--instances", default="", help="comma-separated instance_ids to run instead of sampling")
+    parser.add_argument("--exclude", type=Path, help="file of instance_ids (one per line) left out before sampling (the dev split)")
     parser.add_argument("--timeout-index", type=float, default=600)
     parser.add_argument("--timeout-query", type=float, default=60)
     parser.add_argument("--top-k", type=int, default=20)
@@ -195,7 +196,9 @@ def main(argv: list[str] | None = None) -> None:
     from bench.dataset import revision
 
     chosen = {i for i in args.instances.split(",") if i}
-    instances = sample([i for i in load(args.dataset) if not chosen or i.instance_id in chosen], args.limit, args.seed)
+    excluded = set(args.exclude.read_text(encoding="utf-8").split()) if args.exclude else set()
+    instances = sample([i for i in load(args.dataset) if (not chosen or i.instance_id in chosen) and i.instance_id not in excluded],
+                       args.limit, args.seed)
     if args.report:
         report(args, instances)
         return

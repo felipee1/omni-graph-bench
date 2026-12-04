@@ -72,7 +72,7 @@ uv run python -m bench.run --dataset swe_lite --report --gold patch   # our Tree
 | `omnigraph_brief` | `omni_brief(query, intent="debug")` in a temp `OMNI_HOME`; files and symbols come from `items` |
 | `omnigraph_search` | `omni_search(query, limit=20)`, the raw ranking without the brief's budget packing |
 
-OmniGraph's input schema caps queries at 2000 characters, so longer problem statements are truncated for both OmniGraph modes. Truncated queries are flagged as `query_extra.query_truncated`.
+OmniGraph's input schema caps queries at 8000 characters (2000 before v1.3), so longer problem statements are truncated for both OmniGraph modes. Truncated queries are flagged as `query_extra.query_truncated`.
 
 ## Smoke audit
 

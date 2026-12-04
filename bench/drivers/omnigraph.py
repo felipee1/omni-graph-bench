@@ -9,7 +9,7 @@ from bench.drivers import IndexStats, QueryResult
 from bench.drivers.dense import models_dir
 from bench.embed_cache import install
 
-QUERY_MAX_CHARS = 2000
+QUERY_MAX_CHARS = 8000
 ENV = "bench"
 
 

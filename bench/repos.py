@@ -70,8 +70,9 @@ def remove(path: Path) -> None:
 @contextmanager
 def checkout(repo: str, sha: str) -> Iterator[Path]:
     source = mirror(repo, sha)
-    target = CHECKOUTS / f"{slug(repo)}@{sha[:12]}"
-    remove(target)
+    # the folder name becomes OmniGraph's project name: keep it the same across commits so embed calls repeat exactly
+    target = CHECKOUTS / sha[:12] / repo.split("/")[-1]
+    remove(target.parent)
     target.mkdir(parents=True)
     try:
         git("init", "--quiet", str(target))
@@ -85,4 +86,4 @@ def checkout(repo: str, sha: str) -> Iterator[Path]:
             raise RuntimeError(f"checkout HEAD {head} != base_commit {sha}")
         yield target
     finally:
-        remove(target)
+        remove(target.parent)

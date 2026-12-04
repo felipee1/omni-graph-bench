@@ -6,8 +6,8 @@ This file was frozen on 2026-12-03, before the first pilot instance was run. Any
 
 | Component | Pinned version |
 |---|---|
-| OmniGraph | `omni-graph` at commit `06644822dbfd5ef65851b85c21e9f1aaf5dd7851`. Package version `1.2.0.dev0`; the repo has no `v1.2.0` tag. Installed non-editable from `../omni-graph-v2` with the `langs` extra |
-| Benchmark harness | `omni-graph-bench` at commit `f0df38c712caa9a4ccda4a96c8badc150b861a57`, the commit before this file |
+| OmniGraph | `omni-graph` v1.3 at commit `81d5d580749e67851747e9fd01529ca93c5bc8f9`, package version `1.3.0.dev0` (deviation 1; the pilot used v1.2 at `06644822dbfd5ef65851b85c21e9f1aaf5dd7851`). Installed non-editable from `../omni-graph-v2` with the `langs` extra |
+| Benchmark harness | `omni-graph-bench` at the commit that records deviations 1–4 in this file (originally `f0df38c712caa9a4ccda4a96c8badc150b861a57`) |
 | codebase-memory-mcp | `v0.12.1`, the official release `codebase-memory-mcp-windows-amd64.zip`, sha256 `4e4e0f16b45233af5c757a1fcbe3c3b16e9056375b1fbe2ce020b6de75dedcc0` |
 | Embedder (dense and OmniGraph) | `Xenova/bge-small-en-v1.5` @ `ea104dac`, `onnx/model_quantized.onnx`, sha256 `6c9c6101…dfe4` |
 | Python, platform | CPython 3.12.15 (uv) on Windows 11 Pro 10.0.26300 |
@@ -24,9 +24,8 @@ No OmniGraph parameter will be changed in response to pilot or test results. The
 | Experiment 1 | `czlll/SWE-bench_Lite`, `test` | `97f9af8814fe7eb15dcd9b2abaa9010e1eadda63` | 274 (LocAgent's filtered Lite) |
 | Experiment 2 | `czlll/Loc-Bench_V1`, `test` | `c44cf3b74e07ca642cec841b471a9939907c12a7` | 560 |
 
-- **Pilot:** 50 SWE-bench Lite instances, sampled with `--limit 50 --seed 42` (proportional, stratified by repo).
-- **Purpose of the pilot:** harness validation and run-time projection only.
-- **Pilot rows stay in the dataset.** They remain part of the 274-instance analysis, because no harness or system parameter may change after the pilot. If a harness bug forces a change, the affected pilot rows are deleted and re-run, and the change is logged below.
+- **Dev split (deviation 2):** the 50 pilot instances (`--limit 50 --seed 42`, proportional, stratified by repo), listed in `results/swe_lite/dev_split.txt`. Their error analysis drove OmniGraph v1.3, so they are diagnostic only and are excluded from every confirmatory test. Their results live under `results/dev/`.
+- **Blind confirmatory test sets:** the other 224 SWE-bench Lite instances (`--exclude results/swe_lite/dev_split.txt`) and all 560 Loc-Bench V1 instances, run once with the pinned versions above.
 
 ## 3. Ground truth
 
@@ -67,22 +66,27 @@ The efficiency metrics are:
 - **Continuous per-instance outcomes** (`Recall@k`, reciprocal rank): two-sided Wilcoxon signed-rank test, with zero differences dropped (`zero_method="wilcox"`).
 - **Effect sizes:** the paired mean difference, with a 95% percentile bootstrap CI. Instances are resampled jointly across drivers: 10,000 resamples, seed 42.
 - **Secondary endpoints:** every other metric in section 4, plus efficiency. These are reported with bootstrap CIs and without multiplicity claims.
-- **Sensitivity:** the same primary tests on patch-derived gold, and on the subset of instances whose `problem_statement` is 2000 characters or less (OmniGraph's query limit).
+- **Sensitivity:** the same primary tests on patch-derived gold, and on the subset of instances whose `problem_statement` is 8,000 characters or less (OmniGraph's query limit).
 
 ## 6. Intent-to-treat and failure rules
 
 - The timeouts are `--timeout-index 1200` and `--timeout-query 60`, enforced by killing the driver's worker process.
 - Every sampled instance counts for every driver. An index or query failure, or a timeout, yields an empty prediction, which scores 0 or a miss. Such rows are kept and counted per driver.
 - An infrastructure failure is a failed git clone or checkout of a `(repo, commit)` that affects all drivers equally. It is retried once on a later run. If it still fails, it is excluded from every driver alike and listed in the report.
-- OmniGraph's input schema caps queries at 2,000 characters. Longer statements are truncated for both OmniGraph modes and flagged `query_truncated`. Other drivers receive the full text.
+- OmniGraph's input schema caps queries at 8,000 characters (`QUERY_MAX_CHARS = 8000`, deviation 3). Longer statements are truncated for both OmniGraph modes and flagged `query_truncated`. Other drivers receive the full text.
 
 ## 7. Harness determinism
 
-- **Fresh state per commit:** every `(repo, base_commit)` gets a fresh checkout and a fresh index or database. One OmniGraph database serves both modes. Search queries run before brief queries, because `omni_brief` logs retrievals.
+- **Fresh state per commit:** every `(repo, base_commit)` gets a fresh checkout at `.cache/checkouts/<sha12>/<repo-name>` (deviation 4) and a fresh index or database. One OmniGraph database serves both modes. Search queries run before brief queries, because `omni_brief` logs retrievals.
 - **Embedding cache:** `.cache/embed_cache.db` is keyed by the whole `embed()` call (model, batch and ordered texts). It replays the exact float32 output of the identical native call.
   - It is bypassed for the first commit of each repo; those rows carry `cold_uncached: true`.
   - On 2 django commits, predictions with and without the cache were verified identical.
 
 ## 8. Deviations log
 
-None so far.
+All recorded on 2026-12-03, after the 50-instance pilot and before any confirmatory run.
+
+1. **OmniGraph v1.2 → v1.3.** After an error analysis of the pilot, OmniGraph gained error signals in symbol cards, function bodies in FTS, a reranker body excerpt, test/CI demotion and long-query handling (commit `81d5d58`; details in its `docs/FINDINGS.md`). No constant was fitted on the confirmatory sets. This breaks the rule in section 1 for the pilot instances, hence deviation 2.
+2. **Pilot becomes the dev split.** The 50 pilot instances are excluded from the confirmatory analysis of Experiment 1, which now has 224 instances. Experiment 2 is unchanged (560).
+3. **`QUERY_MAX_CHARS` 2,000 → 8,000,** following v1.3's schema. At 8,000 characters, 5 of 274 SWE-bench Lite and 24 of 560 Loc-Bench statements are truncated (at 2,000: 61 and 208).
+4. **Checkout folder `<owner>__<name>@<sha12>` → `<sha12>/<name>`.** The folder name is OmniGraph's project name, which enters the text it embeds; with the commit in it, the embedding cache never hit across commits of a repo. Predictions are unaffected: a cached call replays the exact native output, verified on two django commits.
