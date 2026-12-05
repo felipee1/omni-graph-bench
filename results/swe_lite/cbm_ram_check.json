@@ -1,0 +1,28 @@
+[
+ {
+  "repo": "psf/requests",
+  "base_commit": "a0df2cbb10419037d11d04352b3175405ab52941",
+  "nodes": 1853,
+  "harness_peak_mb": 59.9,
+  "worker_peak_mb": 30.8,
+  "cbm_process_peaks_mb": {
+   "codebase-memory-mcp.exe:1984": 13.4,
+   "codebase-memory-mcp.exe:22500": 15.7,
+   "codebase-memory-mcp.exe:9676": 111.0
+  },
+  "true_peak_upper_bound_mb": 170.9
+ },
+ {
+  "repo": "sympy/sympy",
+  "base_commit": "514579c655bf22e2af14f0743376ae1d7befe345",
+  "nodes": 53212,
+  "harness_peak_mb": 60.0,
+  "worker_peak_mb": 30.8,
+  "cbm_process_peaks_mb": {
+   "codebase-memory-mcp.exe:19460": 13.4,
+   "codebase-memory-mcp.exe:9928": 15.8,
+   "codebase-memory-mcp.exe:13672": 953.8
+  },
+  "true_peak_upper_bound_mb": 1013.8
+ }
+]

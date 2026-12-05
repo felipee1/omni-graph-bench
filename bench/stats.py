@@ -134,10 +134,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--limit", type=int)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--exclude", type=Path)
+    parser.add_argument("--max-chars", type=int, help="only problem statements up to this length (PREREGISTRATION 5)")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args(argv)
     excluded = set(args.exclude.read_text(encoding="utf-8").split()) if args.exclude else set()
     instances = sample([i for i in load(args.dataset) if i.instance_id not in excluded], args.limit, args.seed)
+    instances = [i for i in instances if args.max_chars is None or len(i.problem_statement) <= args.max_chars]
     golds = {i.instance_id: official_gold(i) for i in instances}
     pairs = [spec.split("=", 1) for spec in args.rows]
     text, found = analyse({label: read_rows(Path(path)) for label, path in pairs}, golds)

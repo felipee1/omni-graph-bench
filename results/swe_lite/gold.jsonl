@@ -1,0 +1,224 @@
+{"instance_id": "astropy__astropy-14365", "files": ["astropy/io/ascii/qdp.py"], "entities": ["astropy/io/ascii/qdp.py:_line_type", "astropy/io/ascii/qdp.py:_get_tables_from_qdp_file"]}
+{"instance_id": "astropy__astropy-14182", "files": ["astropy/io/ascii/rst.py"], "entities": ["astropy/io/ascii/rst.py:SimpleRSTData", "astropy/io/ascii/rst.py:RST", "astropy/io/ascii/rst.py:RST.__init__", "astropy/io/ascii/rst.py:RST.write"]}
+{"instance_id": "astropy__astropy-6938", "files": ["astropy/io/fits/fitsrec.py"], "entities": ["astropy/io/fits/fitsrec.py:FITS_rec._scale_back_ascii"]}
+{"instance_id": "astropy__astropy-12907", "files": ["astropy/modeling/separable.py"], "entities": ["astropy/modeling/separable.py:_cstack"]}
+{"instance_id": "astropy__astropy-7746", "files": ["astropy/wcs/wcs.py"], "entities": ["astropy/wcs/wcs.py:WCS._array_converter"]}
+{"instance_id": "django__django-14672", "files": ["django/db/models/fields/reverse_related.py"], "entities": ["django/db/models/fields/reverse_related.py:ManyToManyRel.identity"]}
+{"instance_id": "django__django-16229", "files": ["django/forms/boundfield.py"], "entities": ["django/forms/boundfield.py:BoundField.as_widget"]}
+{"instance_id": "django__django-13658", "files": ["django/core/management/__init__.py"], "entities": ["django/core/management/__init__.py:ManagementUtility.execute"]}
+{"instance_id": "django__django-11283", "files": ["django/contrib/auth/migrations/0011_update_proxy_permissions.py"], "entities": ["django/contrib/auth/migrations/0011_update_proxy_permissions.py:update_proxy_model_permissions"]}
+{"instance_id": "django__django-16400", "files": ["django/contrib/auth/management/__init__.py"], "entities": ["django/contrib/auth/management/__init__.py:create_permissions"]}
+{"instance_id": "django__django-13925", "files": ["django/db/models/base.py"], "entities": ["django/db/models/base.py:Model._check_default_pk"]}
+{"instance_id": "django__django-14997", "files": ["django/db/backends/ddl_references.py"], "entities": ["django/db/backends/ddl_references.py:Expressions.rename_table_references"]}
+{"instance_id": "django__django-12470", "files": ["django/db/models/sql/compiler.py"], "entities": ["django/db/models/sql/compiler.py:SQLCompiler.find_ordering_name"]}
+{"instance_id": "django__django-14016", "files": ["django/db/models/query_utils.py"], "entities": ["django/db/models/query_utils.py:Q._combine"]}
+{"instance_id": "django__django-16816", "files": ["django/contrib/admin/checks.py"], "entities": ["django/contrib/admin/checks.py:ModelAdminChecks._check_list_display_item"]}
+{"instance_id": "django__django-11179", "files": ["django/db/models/deletion.py"], "entities": ["django/db/models/deletion.py:Collector.delete"]}
+{"instance_id": "django__django-13710", "files": ["django/contrib/admin/options.py"], "entities": ["django/contrib/admin/options.py:InlineModelAdmin.__init__"]}
+{"instance_id": "django__django-16379", "files": ["django/core/cache/backends/filebased.py"], "entities": ["django/core/cache/backends/filebased.py:FileBasedCache.has_key"]}
+{"instance_id": "django__django-15061", "files": ["django/forms/widgets.py"], "entities": ["django/forms/widgets.py:MultiWidget.id_for_label"]}
+{"instance_id": "django__django-12308", "files": ["django/contrib/admin/utils.py"], "entities": ["django/contrib/admin/utils.py:display_for_field"]}
+{"instance_id": "django__django-14155", "files": ["django/urls/resolvers.py"], "entities": ["django/urls/resolvers.py:ResolverMatch.__repr__"]}
+{"instance_id": "django__django-14238", "files": ["django/db/models/fields/__init__.py"], "entities": ["django/db/models/fields/__init__.py:AutoFieldMeta.__subclasscheck__"]}
+{"instance_id": "django__django-11797", "files": ["django/db/models/lookups.py"], "entities": ["django/db/models/lookups.py:Exact.process_rhs"]}
+{"instance_id": "django__django-13321", "files": ["django/contrib/sessions/backends/base.py"], "entities": ["django/contrib/sessions/backends/base.py:SessionBase.decode"]}
+{"instance_id": "django__django-15252", "files": ["django/db/migrations/executor.py"], "entities": ["django/db/migrations/executor.py:MigrationExecutor.migrate"]}
+{"instance_id": "django__django-13315", "files": ["django/forms/models.py"], "entities": ["django/forms/models.py:apply_limit_choices_to_to_formfield"]}
+{"instance_id": "django__django-14580", "files": ["django/db/migrations/serializer.py"], "entities": ["django/db/migrations/serializer.py:TypeSerializer.serialize"]}
+{"instance_id": "django__django-16910", "files": ["django/db/models/sql/query.py"], "entities": ["django/db/models/sql/query.py:Query._get_only_select_mask"]}
+{"instance_id": "django__django-16255", "files": ["django/contrib/sitemaps/__init__.py"], "entities": ["django/contrib/sitemaps/__init__.py:Sitemap.get_latest_lastmod"]}
+{"instance_id": "django__django-12708", "files": ["django/db/backends/base/schema.py"], "entities": ["django/db/backends/base/schema.py:BaseDatabaseSchemaEditor.alter_index_together"]}
+{"instance_id": "django__django-13401", "files": ["django/db/models/fields/__init__.py"], "entities": ["django/db/models/fields/__init__.py:Field.__eq__", "django/db/models/fields/__init__.py:Field.__lt__", "django/db/models/fields/__init__.py:Field.__hash__"]}
+{"instance_id": "django__django-12908", "files": ["django/db/models/query.py"], "entities": ["django/db/models/query.py:QuerySet.distinct"]}
+{"instance_id": "django__django-15202", "files": ["django/core/validators.py"], "entities": ["django/core/validators.py:URLValidator.__call__"]}
+{"instance_id": "django__django-14730", "files": ["django/db/models/fields/related.py"], "entities": ["django/db/models/fields/related.py:ManyToManyField._check_ignored_options"]}
+{"instance_id": "django__django-13660", "files": ["django/core/management/commands/shell.py"], "entities": ["django/core/management/commands/shell.py:Command.handle"]}
+{"instance_id": "django__django-12184", "files": ["django/urls/resolvers.py"], "entities": ["django/urls/resolvers.py:RegexPattern.match"]}
+{"instance_id": "django__django-15814", "files": ["django/db/models/sql/query.py"], "entities": ["django/db/models/sql/query.py:Query.deferred_to_data"]}
+{"instance_id": "django__django-11583", "files": ["django/utils/autoreload.py"], "entities": ["django/utils/autoreload.py:iter_modules_and_files"]}
+{"instance_id": "django__django-12113", "files": ["django/db/backends/sqlite3/creation.py"], "entities": ["django/db/backends/sqlite3/creation.py:DatabaseCreation.test_db_signature"]}
+{"instance_id": "django__django-15695", "files": ["django/db/migrations/operations/models.py"], "entities": ["django/db/migrations/operations/models.py:RenameIndex.database_forwards"]}
+{"instance_id": "django__django-11630", "files": ["django/core/checks/model_checks.py"], "entities": ["django/core/checks/model_checks.py:check_all_models"]}
+{"instance_id": "django__django-14667", "files": ["django/db/models/sql/query.py"], "entities": ["django/db/models/sql/query.py:Query.add_deferred_loading"]}
+{"instance_id": "django__django-16041", "files": ["django/forms/formsets.py"], "entities": ["django/forms/formsets.py:BaseFormSet.empty_form"]}
+{"instance_id": "django__django-13590", "files": ["django/db/models/sql/query.py"], "entities": ["django/db/models/sql/query.py:Query.resolve_lookup_value"]}
+{"instance_id": "django__django-13028", "files": ["django/db/models/sql/query.py"], "entities": ["django/db/models/sql/query.py:Query.check_filterable"]}
+{"instance_id": "django__django-13158", "files": ["django/db/models/sql/query.py"], "entities": ["django/db/models/sql/query.py:Query.clone", "django/db/models/sql/query.py:Query"]}
+{"instance_id": "django__django-13448", "files": ["django/db/backends/base/creation.py"], "entities": ["django/db/backends/base/creation.py:BaseDatabaseCreation.create_test_db"]}
+{"instance_id": "django__django-14608", "files": ["django/forms/formsets.py"], "entities": ["django/forms/formsets.py:BaseFormSet.full_clean"]}
+{"instance_id": "django__django-13551", "files": ["django/contrib/auth/tokens.py"], "entities": ["django/contrib/auth/tokens.py:PasswordResetTokenGenerator._make_hash_value"]}
+{"instance_id": "django__django-12856", "files": ["django/db/models/base.py"], "entities": ["django/db/models/base.py:Model._check_constraints"]}
+{"instance_id": "django__django-11999", "files": ["django/db/models/fields/__init__.py"], "entities": ["django/db/models/fields/__init__.py:Field.contribute_to_class"]}
+{"instance_id": "django__django-11133", "files": ["django/http/response.py"], "entities": ["django/http/response.py:HttpResponseBase.make_bytes"]}
+{"instance_id": "django__django-12589", "files": ["django/db/models/sql/query.py"], "entities": ["django/db/models/sql/query.py:Query.set_group_by"]}
+{"instance_id": "django__django-12125", "files": ["django/db/migrations/serializer.py"], "entities": ["django/db/migrations/serializer.py:TypeSerializer.serialize"]}
+{"instance_id": "django__django-14534", "files": ["django/forms/boundfield.py"], "entities": ["django/forms/boundfield.py:BoundWidget.id_for_label"]}
+{"instance_id": "django__django-11019", "files": ["django/forms/widgets.py"], "entities": ["django/forms/widgets.py:Media._css", "django/forms/widgets.py:Media._js", "django/forms/widgets.py:Media.merge"]}
+{"instance_id": "django__django-13768", "files": ["django/dispatch/dispatcher.py"], "entities": ["django/dispatch/dispatcher.py:Signal.send_robust"]}
+{"instance_id": "django__django-12286", "files": ["django/core/checks/translation.py"], "entities": ["django/core/checks/translation.py:check_language_settings_consistent"]}
+{"instance_id": "django__django-13033", "files": ["django/db/models/sql/compiler.py"], "entities": ["django/db/models/sql/compiler.py:SQLCompiler.find_ordering_name"]}
+{"instance_id": "django__django-14999", "files": ["django/db/migrations/operations/models.py"], "entities": ["django/db/migrations/operations/models.py:RenameModel.database_forwards"]}
+{"instance_id": "django__django-13265", "files": ["django/db/migrations/autodetector.py"], "entities": ["django/db/migrations/autodetector.py:MigrationAutodetector._detect_changes", "django/db/migrations/autodetector.py:MigrationAutodetector.generate_created_models"]}
+{"instance_id": "django__django-15996", "files": ["django/db/migrations/serializer.py"], "entities": ["django/db/migrations/serializer.py:EnumSerializer.serialize"]}
+{"instance_id": "django__django-12453", "files": ["django/db/backends/base/creation.py"], "entities": ["django/db/backends/base/creation.py:BaseDatabaseCreation.deserialize_db_from_string"]}
+{"instance_id": "django__django-15851", "files": ["django/db/backends/postgresql/client.py"], "entities": ["django/db/backends/postgresql/client.py:DatabaseClient.settings_to_cmd_args_env"]}
+{"instance_id": "django__django-15320", "files": ["django/db/models/expressions.py"], "entities": ["django/db/models/expressions.py:Subquery.__init__"]}
+{"instance_id": "django__django-14752", "files": ["django/contrib/admin/views/autocomplete.py"], "entities": ["django/contrib/admin/views/autocomplete.py:AutocompleteJsonView.get", "django/contrib/admin/views/autocomplete.py:AutocompleteJsonView"]}
+{"instance_id": "django__django-17051", "files": ["django/db/models/query.py"], "entities": ["django/db/models/query.py:QuerySet._batched_insert"]}
+{"instance_id": "django__django-10924", "files": ["django/db/models/fields/__init__.py"], "entities": ["django/db/models/fields/__init__.py:FilePathField.formfield"]}
+{"instance_id": "django__django-16527", "files": ["django/contrib/admin/templatetags/admin_modify.py"], "entities": ["django/contrib/admin/templatetags/admin_modify.py:submit_row"]}
+{"instance_id": "django__django-15388", "files": ["django/template/autoreload.py"], "entities": ["django/template/autoreload.py:template_changed"]}
+{"instance_id": "django__django-12284", "files": ["django/db/models/fields/__init__.py"], "entities": ["django/db/models/fields/__init__.py:Field.contribute_to_class"]}
+{"instance_id": "django__django-16820", "files": ["django/db/migrations/operations/models.py"], "entities": ["django/db/migrations/operations/models.py:CreateModel.reduce"]}
+{"instance_id": "django__django-12747", "files": ["django/db/models/deletion.py"], "entities": ["django/db/models/deletion.py:Collector.delete"]}
+{"instance_id": "django__django-11910", "files": ["django/db/migrations/autodetector.py"], "entities": ["django/db/migrations/autodetector.py:MigrationAutodetector.generate_altered_fields"]}
+{"instance_id": "django__django-15789", "files": ["django/utils/html.py"], "entities": ["django/utils/html.py:json_script"]}
+{"instance_id": "django__django-12700", "files": ["django/views/debug.py"], "entities": ["django/views/debug.py:SafeExceptionReporterFilter.cleanse_setting"]}
+{"instance_id": "django__django-11039", "files": ["django/core/management/commands/sqlmigrate.py"], "entities": ["django/core/management/commands/sqlmigrate.py:Command.handle"]}
+{"instance_id": "django__django-16139", "files": ["django/contrib/auth/forms.py"], "entities": ["django/contrib/auth/forms.py:UserChangeForm.__init__"]}
+{"instance_id": "django__django-15498", "files": ["django/views/static.py"], "entities": ["django/views/static.py:was_modified_since"]}
+{"instance_id": "django__django-11422", "files": ["django/utils/autoreload.py"], "entities": ["django/utils/autoreload.py:iter_modules_and_files"]}
+{"instance_id": "django__django-11815", "files": ["django/db/migrations/serializer.py"], "entities": ["django/db/migrations/serializer.py:EnumSerializer.serialize"]}
+{"instance_id": "django__django-16046", "files": ["django/utils/numberformat.py"], "entities": ["django/utils/numberformat.py:format"]}
+{"instance_id": "django__django-16408", "files": ["django/db/models/sql/compiler.py"], "entities": ["django/db/models/sql/compiler.py:SQLCompiler.get_related_selections"]}
+{"instance_id": "django__django-11848", "files": ["django/utils/http.py"], "entities": ["django/utils/http.py:parse_http_date"]}
+{"instance_id": "django__django-13964", "files": ["django/db/models/base.py"], "entities": ["django/db/models/base.py:Model._prepare_related_fields_for_save"]}
+{"instance_id": "django__django-16595", "files": ["django/db/migrations/operations/fields.py"], "entities": ["django/db/migrations/operations/fields.py:AlterField.reduce"]}
+{"instance_id": "django__django-16873", "files": ["django/template/defaultfilters.py"], "entities": ["django/template/defaultfilters.py:join"]}
+{"instance_id": "django__django-11742", "files": ["django/db/models/fields/__init__.py"], "entities": ["django/db/models/fields/__init__.py:Field._check_choices"]}
+{"instance_id": "matplotlib__matplotlib-26011", "files": ["lib/matplotlib/axis.py"], "entities": ["lib/matplotlib/axis.py:Axis._set_lim"]}
+{"instance_id": "matplotlib__matplotlib-23964", "files": ["lib/matplotlib/backends/backend_ps.py"], "entities": ["lib/matplotlib/backends/backend_ps.py:RendererPS.draw_text"]}
+{"instance_id": "matplotlib__matplotlib-23562", "files": ["lib/mpl_toolkits/mplot3d/art3d.py"], "entities": ["lib/mpl_toolkits/mplot3d/art3d.py:Poly3DCollection.get_facecolor", "lib/mpl_toolkits/mplot3d/art3d.py:Poly3DCollection.get_edgecolor"]}
+{"instance_id": "matplotlib__matplotlib-24334", "files": ["lib/matplotlib/axis.py"], "entities": ["lib/matplotlib/axis.py:Axis._get_tick_boxes_siblings"]}
+{"instance_id": "matplotlib__matplotlib-23299", "files": ["lib/matplotlib/__init__.py"], "entities": ["lib/matplotlib/__init__.py:rc_context"]}
+{"instance_id": "matplotlib__matplotlib-25311", "files": ["lib/matplotlib/offsetbox.py"], "entities": ["lib/matplotlib/offsetbox.py:DraggableBase.__init__", "lib/matplotlib/offsetbox.py:DraggableBase"]}
+{"instance_id": "matplotlib__matplotlib-23913", "files": ["lib/matplotlib/legend.py"], "entities": ["lib/matplotlib/legend.py:Legend.__init__"]}
+{"instance_id": "matplotlib__matplotlib-25079", "files": ["lib/matplotlib/colors.py"], "entities": ["lib/matplotlib/colors.py:Normalize.autoscale"]}
+{"instance_id": "matplotlib__matplotlib-25442", "files": ["lib/matplotlib/offsetbox.py"], "entities": ["lib/matplotlib/offsetbox.py:DraggableBase.__init__", "lib/matplotlib/offsetbox.py:DraggableBase.on_pick", "lib/matplotlib/offsetbox.py:DraggableBase.on_release", "lib/matplotlib/offsetbox.py:DraggableBase.disconnect", "lib/matplotlib/offsetbox.py:DraggableBase"]}
+{"instance_id": "matplotlib__matplotlib-25498", "files": ["lib/matplotlib/colorbar.py"], "entities": ["lib/matplotlib/colorbar.py:Colorbar.__init__", "lib/matplotlib/colorbar.py:Colorbar._process_values"]}
+{"instance_id": "matplotlib__matplotlib-25433", "files": ["lib/matplotlib/figure.py"], "entities": ["lib/matplotlib/figure.py:FigureBase.delaxes"]}
+{"instance_id": "matplotlib__matplotlib-23314", "files": ["lib/mpl_toolkits/mplot3d/axes3d.py"], "entities": ["lib/mpl_toolkits/mplot3d/axes3d.py:Axes3D.draw"]}
+{"instance_id": "matplotlib__matplotlib-24970", "files": ["lib/matplotlib/colors.py"], "entities": ["lib/matplotlib/colors.py:Colormap.__call__"]}
+{"instance_id": "matplotlib__matplotlib-24149", "files": ["lib/matplotlib/axes/_axes.py"], "entities": ["lib/matplotlib/axes/_axes.py:Axes._convert_dx"]}
+{"instance_id": "matplotlib__matplotlib-22835", "files": ["lib/matplotlib/artist.py"], "entities": ["lib/matplotlib/artist.py:Artist.format_cursor_data"]}
+{"instance_id": "matplotlib__matplotlib-24265", "files": ["lib/matplotlib/style/core.py"], "entities": ["lib/matplotlib/style/core.py:use", "lib/matplotlib/style/core.py:reload_library"]}
+{"instance_id": "matplotlib__matplotlib-23987", "files": ["lib/matplotlib/figure.py"], "entities": ["lib/matplotlib/figure.py:Figure.__init__"]}
+{"instance_id": "matplotlib__matplotlib-26020", "files": ["lib/mpl_toolkits/axes_grid1/axes_grid.py"], "entities": ["lib/mpl_toolkits/axes_grid1/axes_grid.py:_tick_only"]}
+{"instance_id": "mwaskom__seaborn-3190", "files": ["seaborn/_core/scales.py"], "entities": ["seaborn/_core/scales.py:ContinuousBase._setup"]}
+{"instance_id": "mwaskom__seaborn-3407", "files": ["seaborn/axisgrid.py"], "entities": ["seaborn/axisgrid.py:PairGrid.map_diag"]}
+{"instance_id": "mwaskom__seaborn-2848", "files": ["seaborn/_oldcore.py"], "entities": ["seaborn/_oldcore.py:HueMapping._lookup_single"]}
+{"instance_id": "pallets__flask-5063", "files": ["src/flask/cli.py"], "entities": ["src/flask/cli.py:routes_command"]}
+{"instance_id": "pallets__flask-4992", "files": ["src/flask/config.py"], "entities": ["src/flask/config.py:Config.from_file"]}
+{"instance_id": "pallets__flask-4045", "files": ["src/flask/blueprints.py"], "entities": ["src/flask/blueprints.py:Blueprint.add_url_rule", "src/flask/blueprints.py:Blueprint.__init__"]}
+{"instance_id": "psf__requests-2317", "files": ["requests/sessions.py"], "entities": ["requests/sessions.py:Session.request"]}
+{"instance_id": "psf__requests-2674", "files": ["requests/adapters.py"], "entities": ["requests/adapters.py:HTTPAdapter.send"]}
+{"instance_id": "psf__requests-1963", "files": ["requests/sessions.py"], "entities": ["requests/sessions.py:SessionRedirectMixin.resolve_redirects"]}
+{"instance_id": "psf__requests-863", "files": ["requests/models.py"], "entities": ["requests/models.py:Request.register_hook"]}
+{"instance_id": "psf__requests-2148", "files": ["requests/models.py"], "entities": ["requests/models.py:Response.iter_content"]}
+{"instance_id": "pydata__xarray-4248", "files": ["xarray/core/formatting.py"], "entities": ["xarray/core/formatting.py:inline_variable_array_repr"]}
+{"instance_id": "pydata__xarray-4493", "files": ["xarray/core/variable.py"], "entities": ["xarray/core/variable.py:as_variable"]}
+{"instance_id": "pydata__xarray-4094", "files": ["xarray/core/dataarray.py"], "entities": ["xarray/core/dataarray.py:DataArray.to_unstacked_dataset"]}
+{"instance_id": "pydata__xarray-5131", "files": ["xarray/core/groupby.py"], "entities": ["xarray/core/groupby.py:GroupBy.__repr__"]}
+{"instance_id": "pylint-dev__pylint-6506", "files": ["pylint/config/config_initialization.py"], "entities": ["pylint/config/config_initialization.py:_config_initialization"]}
+{"instance_id": "pylint-dev__pylint-5859", "files": ["pylint/checkers/misc.py"], "entities": ["pylint/checkers/misc.py:EncodingChecker.open"]}
+{"instance_id": "pylint-dev__pylint-7080", "files": ["pylint/lint/expand_modules.py"], "entities": ["pylint/lint/expand_modules.py:_is_ignored_file"]}
+{"instance_id": "pylint-dev__pylint-7228", "files": ["pylint/config/argument.py"], "entities": ["pylint/config/argument.py:_regexp_csv_transfomer"]}
+{"instance_id": "pylint-dev__pylint-7993", "files": ["pylint/reporters/text.py"], "entities": ["pylint/reporters/text.py:TextReporter.on_set_current_module"]}
+{"instance_id": "pytest-dev__pytest-5103", "files": ["src/_pytest/assertion/rewrite.py"], "entities": ["src/_pytest/assertion/rewrite.py:AssertionRewriter", "src/_pytest/assertion/rewrite.py:AssertionRewriter.visit_Call_35"]}
+{"instance_id": "pytest-dev__pytest-5692", "files": ["src/_pytest/junitxml.py"], "entities": ["src/_pytest/junitxml.py:LogXML.pytest_sessionfinish"]}
+{"instance_id": "pytest-dev__pytest-11148", "files": ["src/_pytest/pathlib.py"], "entities": ["src/_pytest/pathlib.py:import_path"]}
+{"instance_id": "pytest-dev__pytest-5413", "files": ["src/_pytest/_code/code.py"], "entities": ["src/_pytest/_code/code.py:ExceptionInfo.__str__", "src/_pytest/_code/code.py:ExceptionInfo"]}
+{"instance_id": "pytest-dev__pytest-7168", "files": ["src/_pytest/_io/saferepr.py"], "entities": ["src/_pytest/_io/saferepr.py:_format_repr_exception"]}
+{"instance_id": "pytest-dev__pytest-8365", "files": ["src/_pytest/tmpdir.py"], "entities": ["src/_pytest/tmpdir.py:TempPathFactory.getbasetemp"]}
+{"instance_id": "pytest-dev__pytest-7220", "files": ["src/_pytest/nodes.py"], "entities": ["src/_pytest/nodes.py:Node._repr_failure_py"]}
+{"instance_id": "pytest-dev__pytest-8906", "files": ["src/_pytest/python.py"], "entities": ["src/_pytest/python.py:Module._importtestmodule"]}
+{"instance_id": "pytest-dev__pytest-11143", "files": ["src/_pytest/assertion/rewrite.py"], "entities": ["src/_pytest/assertion/rewrite.py:AssertionRewriter.run"]}
+{"instance_id": "pytest-dev__pytest-7373", "files": ["src/_pytest/mark/evaluate.py"], "entities": ["src/_pytest/mark/evaluate.py:cached_eval", "src/_pytest/mark/evaluate.py:MarkEvaluator._istrue"]}
+{"instance_id": "pytest-dev__pytest-9359", "files": ["src/_pytest/_code/source.py"], "entities": ["src/_pytest/_code/source.py:get_statement_startend2"]}
+{"instance_id": "pytest-dev__pytest-6116", "files": ["src/_pytest/main.py"], "entities": ["src/_pytest/main.py:pytest_addoption"]}
+{"instance_id": "pytest-dev__pytest-7432", "files": ["src/_pytest/skipping.py"], "entities": ["src/_pytest/skipping.py:pytest_runtest_makereport"]}
+{"instance_id": "scikit-learn__scikit-learn-12471", "files": ["sklearn/preprocessing/_encoders.py"], "entities": ["sklearn/preprocessing/_encoders.py:_BaseEncoder._transform"]}
+{"instance_id": "scikit-learn__scikit-learn-14983", "files": ["sklearn/model_selection/_split.py"], "entities": ["sklearn/model_selection/_split.py:_build_repr"]}
+{"instance_id": "scikit-learn__scikit-learn-13584", "files": ["sklearn/utils/_pprint.py"], "entities": ["sklearn/utils/_pprint.py:_changed_params"]}
+{"instance_id": "scikit-learn__scikit-learn-13497", "files": ["sklearn/feature_selection/mutual_info_.py"], "entities": ["sklearn/feature_selection/mutual_info_.py:_estimate_mi"]}
+{"instance_id": "scikit-learn__scikit-learn-25747", "files": ["sklearn/utils/_set_output.py"], "entities": ["sklearn/utils/_set_output.py:_wrap_in_pandas_container"]}
+{"instance_id": "scikit-learn__scikit-learn-13496", "files": ["sklearn/ensemble/iforest.py"], "entities": ["sklearn/ensemble/iforest.py:IsolationForest.__init__", "sklearn/ensemble/iforest.py:IsolationForest"]}
+{"instance_id": "scikit-learn__scikit-learn-11281", "files": ["sklearn/mixture/base.py"], "entities": ["sklearn/mixture/base.py:BaseMixture.fit"]}
+{"instance_id": "scikit-learn__scikit-learn-25500", "files": ["sklearn/isotonic.py"], "entities": ["sklearn/isotonic.py:IsotonicRegression.transform", "sklearn/isotonic.py:IsotonicRegression.predict", "sklearn/isotonic.py:IsotonicRegression"]}
+{"instance_id": "scikit-learn__scikit-learn-25638", "files": ["sklearn/utils/multiclass.py"], "entities": ["sklearn/utils/multiclass.py:is_multilabel", "sklearn/utils/multiclass.py:type_of_target"]}
+{"instance_id": "scikit-learn__scikit-learn-15535", "files": ["sklearn/metrics/cluster/_supervised.py"], "entities": ["sklearn/metrics/cluster/_supervised.py:check_clusterings"]}
+{"instance_id": "scikit-learn__scikit-learn-11040", "files": ["sklearn/neighbors/base.py"], "entities": ["sklearn/neighbors/base.py:NeighborsBase._fit", "sklearn/neighbors/base.py:KNeighborsMixin.kneighbors"]}
+{"instance_id": "scikit-learn__scikit-learn-14087", "files": ["sklearn/linear_model/logistic.py"], "entities": ["sklearn/linear_model/logistic.py:LogisticRegressionCV.fit"]}
+{"instance_id": "scikit-learn__scikit-learn-15512", "files": ["sklearn/cluster/_affinity_propagation.py"], "entities": ["sklearn/cluster/_affinity_propagation.py:affinity_propagation", "sklearn/cluster/_affinity_propagation.py:AffinityPropagation.predict"]}
+{"instance_id": "scikit-learn__scikit-learn-10297", "files": ["sklearn/linear_model/ridge.py"], "entities": ["sklearn/linear_model/ridge.py:RidgeCV", "sklearn/linear_model/ridge.py:RidgeClassifierCV", "sklearn/linear_model/ridge.py:RidgeClassifierCV.__init__"]}
+{"instance_id": "scikit-learn__scikit-learn-10508", "files": ["sklearn/preprocessing/label.py"], "entities": ["sklearn/preprocessing/label.py:LabelEncoder.transform", "sklearn/preprocessing/label.py:LabelEncoder.inverse_transform"]}
+{"instance_id": "scikit-learn__scikit-learn-25570", "files": ["sklearn/compose/_column_transformer.py"], "entities": ["sklearn/compose/_column_transformer.py:ColumnTransformer._hstack"]}
+{"instance_id": "scikit-learn__scikit-learn-14092", "files": ["sklearn/neighbors/nca.py"], "entities": ["sklearn/neighbors/nca.py:NeighborhoodComponentsAnalysis._validate_params"]}
+{"instance_id": "scikit-learn__scikit-learn-14894", "files": ["sklearn/svm/base.py"], "entities": ["sklearn/svm/base.py:BaseLibSVM._sparse_fit"]}
+{"instance_id": "sphinx-doc__sphinx-10451", "files": ["sphinx/ext/autodoc/typehints.py"], "entities": ["sphinx/ext/autodoc/typehints.py:modify_field_list", "sphinx/ext/autodoc/typehints.py:augment_descriptions_with_types"]}
+{"instance_id": "sphinx-doc__sphinx-8282", "files": ["sphinx/ext/autodoc/__init__.py"], "entities": ["sphinx/ext/autodoc/__init__.py:FunctionDocumenter.format_signature", "sphinx/ext/autodoc/__init__.py:ClassDocumenter.format_signature", "sphinx/ext/autodoc/__init__.py:MethodDocumenter.format_signature"]}
+{"instance_id": "sphinx-doc__sphinx-8627", "files": ["sphinx/util/typing.py"], "entities": ["sphinx/util/typing.py:restify", "sphinx/util/typing.py:stringify"]}
+{"instance_id": "sphinx-doc__sphinx-7975", "files": ["sphinx/environment/adapters/indexentries.py"], "entities": ["sphinx/environment/adapters/indexentries.py:IndexEntries.create_index"]}
+{"instance_id": "sphinx-doc__sphinx-8435", "files": ["sphinx/ext/autodoc/__init__.py"], "entities": ["sphinx/ext/autodoc/__init__.py:DataDocumenter.add_directive_header", "sphinx/ext/autodoc/__init__.py:AttributeDocumenter.add_directive_header"]}
+{"instance_id": "sphinx-doc__sphinx-11445", "files": ["sphinx/util/rst.py"], "entities": ["sphinx/util/rst.py:prepend_prolog"]}
+{"instance_id": "sphinx-doc__sphinx-7686", "files": ["sphinx/ext/autosummary/generate.py"], "entities": ["sphinx/ext/autosummary/generate.py:generate_autosummary_content"]}
+{"instance_id": "sphinx-doc__sphinx-8801", "files": ["sphinx/ext/autodoc/importer.py"], "entities": ["sphinx/ext/autodoc/importer.py:get_class_members"]}
+{"instance_id": "sphinx-doc__sphinx-8721", "files": ["sphinx/ext/viewcode.py"], "entities": ["sphinx/ext/viewcode.py:collect_pages"]}
+{"instance_id": "sphinx-doc__sphinx-8273", "files": ["sphinx/builders/manpage.py"], "entities": ["sphinx/builders/manpage.py:ManualPageBuilder.write", "sphinx/builders/manpage.py:setup"]}
+{"instance_id": "sphinx-doc__sphinx-8595", "files": ["sphinx/ext/autodoc/__init__.py"], "entities": ["sphinx/ext/autodoc/__init__.py:ModuleDocumenter.get_object_members"]}
+{"instance_id": "sphinx-doc__sphinx-7738", "files": ["sphinx/ext/napoleon/docstring.py"], "entities": ["sphinx/ext/napoleon/docstring.py:GoogleDocstring._escape_args_and_kwargs"]}
+{"instance_id": "sphinx-doc__sphinx-8506", "files": ["sphinx/domains/std.py"], "entities": ["sphinx/domains/std.py:Cmdoption.handle_signature"]}
+{"instance_id": "sympy__sympy-16792", "files": ["sympy/utilities/codegen.py"], "entities": ["sympy/utilities/codegen.py:CodeGen.routine"]}
+{"instance_id": "sympy__sympy-14817", "files": ["sympy/printing/pretty/pretty.py"], "entities": ["sympy/printing/pretty/pretty.py:PrettyPrinter._print_MatAdd"]}
+{"instance_id": "sympy__sympy-21627", "files": ["sympy/functions/elementary/complexes.py"], "entities": ["sympy/functions/elementary/complexes.py:Abs.eval"]}
+{"instance_id": "sympy__sympy-15609", "files": ["sympy/printing/latex.py"], "entities": ["sympy/printing/latex.py:LatexPrinter._print_MatrixElement"]}
+{"instance_id": "sympy__sympy-20442", "files": ["sympy/physics/units/util.py"], "entities": ["sympy/physics/units/util.py:_get_conversion_matrix_for_expr"]}
+{"instance_id": "sympy__sympy-17139", "files": ["sympy/simplify/fu.py"], "entities": ["sympy/simplify/fu.py:_TR56"]}
+{"instance_id": "sympy__sympy-22005", "files": ["sympy/solvers/polysys.py"], "entities": ["sympy/solvers/polysys.py:solve_generic"]}
+{"instance_id": "sympy__sympy-15678", "files": ["sympy/geometry/util.py"], "entities": ["sympy/geometry/util.py:idiff"]}
+{"instance_id": "sympy__sympy-13471", "files": ["sympy/core/numbers.py"], "entities": ["sympy/core/numbers.py:Float.__new__"]}
+{"instance_id": "sympy__sympy-18698", "files": ["sympy/polys/polytools.py"], "entities": ["sympy/polys/polytools.py:_symbolic_factor_list"]}
+{"instance_id": "sympy__sympy-22714", "files": ["sympy/geometry/point.py"], "entities": ["sympy/geometry/point.py:Point.__new__"]}
+{"instance_id": "sympy__sympy-16281", "files": ["sympy/printing/pretty/pretty.py"], "entities": ["sympy/printing/pretty/pretty.py:PrettyPrinter._print_Product"]}
+{"instance_id": "sympy__sympy-12419", "files": ["sympy/matrices/expressions/matexpr.py"], "entities": ["sympy/matrices/expressions/matexpr.py:MatrixElement._eval_derivative", "sympy/matrices/expressions/matexpr.py:Identity._entry", "sympy/matrices/expressions/matexpr.py:Identity"]}
+{"instance_id": "sympy__sympy-13895", "files": ["sympy/core/numbers.py"], "entities": ["sympy/core/numbers.py:Integer._eval_power"]}
+{"instance_id": "sympy__sympy-24066", "files": ["sympy/physics/units/unitsystem.py"], "entities": ["sympy/physics/units/unitsystem.py:UnitSystem._collect_factor_and_dimension"]}
+{"instance_id": "sympy__sympy-18835", "files": ["sympy/utilities/iterables.py"], "entities": ["sympy/utilities/iterables.py:uniq"]}
+{"instance_id": "sympy__sympy-24102", "files": ["sympy/parsing/mathematica.py"], "entities": ["sympy/parsing/mathematica.py:MathematicaParser._from_mathematica_to_tokens"]}
+{"instance_id": "sympy__sympy-17630", "files": ["sympy/matrices/expressions/matexpr.py"], "entities": ["sympy/matrices/expressions/matexpr.py:get_postprocessor"]}
+{"instance_id": "sympy__sympy-11870", "files": ["sympy/functions/elementary/trigonometric.py"], "entities": ["sympy/functions/elementary/trigonometric.py:sinc.eval", "sympy/functions/elementary/trigonometric.py:sin._eval_rewrite_as_sqrt"]}
+{"instance_id": "sympy__sympy-18057", "files": ["sympy/core/expr.py"], "entities": ["sympy/core/expr.py:Expr.__eq__"]}
+{"instance_id": "sympy__sympy-21379", "files": ["sympy/core/mod.py"], "entities": ["sympy/core/mod.py:Mod.eval"]}
+{"instance_id": "sympy__sympy-13437", "files": ["sympy/functions/combinatorial/numbers.py"], "entities": ["sympy/functions/combinatorial/numbers.py:bell._bell_incomplete_poly"]}
+{"instance_id": "sympy__sympy-13647", "files": ["sympy/matrices/common.py"], "entities": ["sympy/matrices/common.py:MatrixShaping._eval_col_insert"]}
+{"instance_id": "sympy__sympy-13773", "files": ["sympy/matrices/common.py"], "entities": ["sympy/matrices/common.py:MatrixArithmetic.__matmul__", "sympy/matrices/common.py:MatrixArithmetic"]}
+{"instance_id": "sympy__sympy-18532", "files": ["sympy/core/basic.py"], "entities": ["sympy/core/basic.py:Basic.atoms"]}
+{"instance_id": "sympy__sympy-13971", "files": ["sympy/printing/latex.py"], "entities": ["sympy/printing/latex.py:LatexPrinter._print_SeqFormula", "sympy/printing/latex.py:LatexPrinter"]}
+{"instance_id": "sympy__sympy-14774", "files": ["sympy/printing/latex.py"], "entities": ["sympy/printing/latex.py:LatexPrinter._print_Function"]}
+{"instance_id": "sympy__sympy-18087", "files": ["sympy/core/exprtools.py"], "entities": ["sympy/core/exprtools.py:Factors.__init__", "sympy/core/exprtools.py:Factors.as_expr"]}
+{"instance_id": "sympy__sympy-15346", "files": ["sympy/simplify/trigsimp.py"], "entities": ["sympy/simplify/trigsimp.py:_futrig"]}
+{"instance_id": "sympy__sympy-20212", "files": ["sympy/core/power.py"], "entities": ["sympy/core/power.py:Pow.__new__"]}
+{"instance_id": "sympy__sympy-16503", "files": ["sympy/printing/pretty/pretty.py"], "entities": ["sympy/printing/pretty/pretty.py:PrettyPrinter._print_Sum"]}
+{"instance_id": "sympy__sympy-20322", "files": ["sympy/core/mul.py"], "entities": ["sympy/core/mul.py:Mul._eval_is_integer", "sympy/core/mul.py:Mul"]}
+{"instance_id": "sympy__sympy-18621", "files": ["sympy/matrices/expressions/blockmatrix.py"], "entities": ["sympy/matrices/expressions/blockmatrix.py:BlockDiagMatrix.blocks"]}
+{"instance_id": "sympy__sympy-13146", "files": ["sympy/core/operations.py"], "entities": ["sympy/core/operations.py:AssocOp._eval_evalf"]}
+{"instance_id": "sympy__sympy-15011", "files": ["sympy/utilities/lambdify.py"], "entities": ["sympy/utilities/lambdify.py:_EvaluatorPrinter", "sympy/utilities/lambdify.py:_EvaluatorPrinter._preprocess"]}
+{"instance_id": "sympy__sympy-24152", "files": ["sympy/physics/quantum/tensorproduct.py"], "entities": ["sympy/physics/quantum/tensorproduct.py:TensorProduct._eval_expand_tensorproduct"]}
+{"instance_id": "sympy__sympy-18199", "files": ["sympy/ntheory/residue_ntheory.py"], "entities": ["sympy/ntheory/residue_ntheory.py:nthroot_mod"]}
+{"instance_id": "sympy__sympy-20154", "files": ["sympy/utilities/iterables.py"], "entities": ["sympy/utilities/iterables.py:partitions"]}
+{"instance_id": "sympy__sympy-23117", "files": ["sympy/tensor/array/ndim_array.py"], "entities": ["sympy/tensor/array/ndim_array.py:NDimArray._parse_index", "sympy/tensor/array/ndim_array.py:NDimArray._check_index_for_getitem", "sympy/tensor/array/ndim_array.py:NDimArray._scan_iterable_shape"]}
+{"instance_id": "sympy__sympy-24909", "files": ["sympy/physics/units/prefixes.py"], "entities": ["sympy/physics/units/prefixes.py:Prefix.__mul__", "sympy/physics/units/prefixes.py:Prefix.__truediv__"]}
+{"instance_id": "sympy__sympy-12454", "files": ["sympy/matrices/matrices.py"], "entities": ["sympy/matrices/matrices.py:MatrixProperties._eval_is_upper_hessenberg", "sympy/matrices/matrices.py:MatrixProperties.is_upper"]}
+{"instance_id": "sympy__sympy-20049", "files": ["sympy/physics/vector/point.py"], "entities": ["sympy/physics/vector/point.py:Point.v2pt_theory", "sympy/physics/vector/point.py:Point"]}
+{"instance_id": "sympy__sympy-12236", "files": ["sympy/polys/domains/polynomialring.py"], "entities": ["sympy/polys/domains/polynomialring.py:PolynomialRing.from_FractionField"]}
+{"instance_id": "sympy__sympy-22840", "files": ["sympy/simplify/cse_main.py"], "entities": ["sympy/simplify/cse_main.py:tree_cse"]}
+{"instance_id": "sympy__sympy-21847", "files": ["sympy/polys/monomials.py"], "entities": ["sympy/polys/monomials.py:itermonomials"]}
+{"instance_id": "sympy__sympy-11897", "files": ["sympy/printing/latex.py"], "entities": ["sympy/printing/latex.py:LatexPrinter._needs_mul_brackets"]}
+{"instance_id": "sympy__sympy-16988", "files": ["sympy/sets/sets.py"], "entities": ["sympy/sets/sets.py:Intersection.__new__"]}
+{"instance_id": "sympy__sympy-24213", "files": ["sympy/physics/units/unitsystem.py"], "entities": ["sympy/physics/units/unitsystem.py:UnitSystem._collect_factor_and_dimension"]}
+{"instance_id": "sympy__sympy-14396", "files": ["sympy/polys/polyoptions.py"], "entities": ["sympy/polys/polyoptions.py:Domain", "sympy/polys/polyoptions.py:Domain.preprocess"]}
+{"instance_id": "sympy__sympy-13480", "files": ["sympy/functions/elementary/hyperbolic.py"], "entities": ["sympy/functions/elementary/hyperbolic.py:coth.eval"]}
+{"instance_id": "sympy__sympy-23191", "files": ["sympy/printing/pretty/pretty.py"], "entities": ["sympy/printing/pretty/pretty.py:PrettyPrinter._print_BasisDependent"]}
+{"instance_id": "sympy__sympy-14308", "files": ["sympy/printing/pretty/pretty.py"], "entities": ["sympy/printing/pretty/pretty.py:PrettyPrinter._print_BasisDependent"]}
+{"instance_id": "sympy__sympy-14317", "files": ["sympy/printing/latex.py"], "entities": ["sympy/printing/latex.py:LatexPrinter._print_FourierSeries"]}
+{"instance_id": "sympy__sympy-23262", "files": ["sympy/utilities/lambdify.py"], "entities": ["sympy/utilities/lambdify.py:_recursive_to_string"]}
