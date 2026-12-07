@@ -319,8 +319,10 @@ def kill(pids: set[int]) -> None:
             psutil.Process(pid).kill()
 
 
-def agent(workspace: Path, config: Path, prompt: str, model: str, condition: str = "") -> tuple[str, str, int | None, bool, float]:
+def agent(workspace: Path, config: Path, prompt: str, model: str, condition: str = "", disallowed_override: str = "",
+          timeout: int = 0) -> tuple[str, str, int | None, bool, float]:
     agent_env, disallowed = agent_settings(condition)
+    disallowed = disallowed_override or disallowed
     env = {k: v for k, v in os.environ.items() if k not in STRIPPED_ENV} | agent_env
     command = [shutil.which("claude") or "claude", "-p", "--output-format", "stream-json", "--verbose", "--dangerously-skip-permissions",
                "--strict-mcp-config", "--mcp-config", str(config), "--setting-sources", "project,local",
@@ -339,7 +341,7 @@ def agent(workspace: Path, config: Path, prompt: str, model: str, condition: str
     threading.Thread(target=watch, daemon=True).start()
     timed_out = False
     try:
-        out, err = proc.communicate(prompt, timeout=RUN_TIMEOUT)
+        out, err = proc.communicate(prompt, timeout=timeout or RUN_TIMEOUT)
     except subprocess.TimeoutExpired:
         timed_out = True
         with suppress(psutil.Error):
