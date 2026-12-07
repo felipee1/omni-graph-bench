@@ -1,0 +1,160 @@
+{
+ "repo": "open-telemetry/opentelemetry-demo",
+ "tag": "3.1.0",
+ "sha": "dedc0178918e260823323b8d95005a8cb924b007",
+ "gold_rule": "Gold = the functions that implement or handle the contract named in the task, plus the functions that directly call it, produce to it or consume and decode from it; their files; their services (folder names under src/). pb/demo.proto is a gold file when the task changes a message defined there. Generated protobuf/gRPC stubs, tests, docs, deployment config and infrastructure (flagd, otel-collector, Kafka broker, databases) are never gold. Every entry was found with git grep at the pinned commit and checked by reading the enclosing function; 'evidence' gives the definition line of each gold function.",
+ "neutral_rule": "Neutral entries are neither credited nor penalised: callers of the direct callers, helpers inside gold files, the start service of a trace task, and files that hold types or registration but no handler. 'path:*' makes every function in that file neutral.",
+ "tasks": [
+  {
+   "id": "T1",
+   "title": "CartService/GetCart gRPC impact",
+   "prompt": "Add a new required field to `GetCartRequest`, the request message of the gRPC method `CartService.GetCart` defined in `pb/demo.proto`. Find the function that implements `GetCart` and every function in other services that calls it.",
+   "gold": {
+    "services": ["cart", "checkout", "frontend"],
+    "files": ["pb/demo.proto", "src/cart/src/services/CartService.cs", "src/checkout/main.go", "src/frontend/gateways/rpc/Cart.gateway.ts"],
+    "functions": ["src/cart/src/services/CartService.cs:CartService.GetCart", "src/checkout/main.go:checkout.getUserCart",
+                  "src/frontend/gateways/rpc/Cart.gateway.ts:CartGateway.getCart"]
+   },
+   "neutral": {
+    "services": ["pb"],
+    "files": ["src/frontend/pages/api/cart.ts"],
+    "functions": ["src/frontend/pages/api/cart.ts:*", "src/checkout/main.go:checkout.prepareOrderItemsAndShippingQuoteFromCart"]
+   },
+   "evidence": ["src/cart/src/services/CartService.cs:48", "src/checkout/main.go:527 (call at 528)", "src/frontend/gateways/rpc/Cart.gateway.ts:12 (call at 14)"]
+  },
+  {
+   "id": "T2",
+   "title": "ProductCatalogService GetProduct/ListProducts gRPC impact",
+   "prompt": "Change the schema of the `Product` message returned by the gRPC methods `ProductCatalogService.GetProduct` and `ProductCatalogService.ListProducts` (for example, rename a field). Find the functions that implement these two methods and every function in other services that calls either of them.",
+   "gold": {
+    "services": ["product-catalog", "checkout", "frontend", "recommendation"],
+    "files": ["pb/demo.proto", "src/product-catalog/main.go", "src/checkout/main.go", "src/frontend/gateways/rpc/ProductCatalog.gateway.ts",
+              "src/recommendation/recommendation_server.py"],
+    "functions": ["src/product-catalog/main.go:productCatalog.GetProduct", "src/product-catalog/main.go:productCatalog.ListProducts",
+                  "src/checkout/main.go:checkout.prepOrderItems", "src/frontend/gateways/rpc/ProductCatalog.gateway.ts:ProductCatalogGateway.getProduct",
+                  "src/frontend/gateways/rpc/ProductCatalog.gateway.ts:ProductCatalogGateway.listProducts",
+                  "src/recommendation/recommendation_server.py:get_product_list"]
+   },
+   "neutral": {
+    "services": ["pb"],
+    "files": ["src/frontend/services/ProductCatalog.service.ts"],
+    "functions": ["src/frontend/services/ProductCatalog.service.ts:*", "src/product-catalog/main.go:productCatalog.SearchProducts",
+                  "src/checkout/main.go:checkout.prepareOrderItemsAndShippingQuoteFromCart",
+                  "src/recommendation/recommendation_server.py:RecommendationService.ListRecommendations"]
+   },
+   "evidence": ["src/product-catalog/main.go:389", "src/product-catalog/main.go:374", "src/checkout/main.go:542 (call at 546)",
+                "src/frontend/gateways/rpc/ProductCatalog.gateway.ts:17 (call at 19)", "src/frontend/gateways/rpc/ProductCatalog.gateway.ts:12 (call at 14)",
+                "src/recommendation/recommendation_server.py:67 (calls at 84, 95)"]
+  },
+  {
+   "id": "T3",
+   "title": "kafka:orders event contract impact",
+   "prompt": "Add a new field to the message published on the Kafka topic `orders`. Find the function that produces messages to this topic and every function, in any service, that consumes or decodes messages from it.",
+   "gold": {
+    "services": ["checkout", "accounting", "fraud-detection"],
+    "files": ["pb/demo.proto", "src/checkout/main.go", "src/accounting/Consumer.cs", "src/fraud-detection/src/main/kotlin/frauddetection/main.kt"],
+    "functions": ["src/checkout/main.go:checkout.sendToPostProcessor", "src/accounting/Consumer.cs:Consumer.ExecuteAsync",
+                  "src/accounting/Consumer.cs:Consumer.ProcessMessage", "src/fraud-detection/src/main/kotlin/frauddetection/main.kt:main"]
+   },
+   "neutral": {
+    "services": ["pb", "kafka"],
+    "files": ["src/checkout/kafka/producer.go"],
+    "functions": ["src/checkout/kafka/producer.go:*", "src/checkout/main.go:checkout.PlaceOrder", "src/checkout/main.go:createProducerSpan",
+                  "src/accounting/Consumer.cs:Consumer.Consumer", "src/accounting/Consumer.cs:Consumer.BuildConsumer"]
+   },
+   "evidence": ["src/checkout/main.go:663 (ProducerMessage Topic at 671)", "src/accounting/Consumer.cs:53 (Consume at 64)",
+                "src/accounting/Consumer.cs:83 (OrderResult.Parser.ParseFrom at 87)", "src/fraud-detection/src/main/kotlin/frauddetection/main.kt:31 (subscribe at 55, parseFrom at 70)",
+                "message type: pb/demo.proto OrderResult at 208; topic default 'orders' in src/checkout/kafka/producer.go:14"]
+  },
+  {
+   "id": "T4",
+   "title": "Rust shipping HTTP contract impact",
+   "prompt": "Change the JSON request and response contract of the shipping service's HTTP endpoints `POST /get-quote` and `POST /ship-order`. Find the functions that handle these endpoints and every function in other services that sends requests to them.",
+   "gold": {
+    "services": ["shipping", "checkout", "frontend"],
+    "files": ["src/shipping/src/shipping_service.rs", "src/shipping/src/shipping_service/shipping_types.rs", "src/checkout/main.go",
+              "src/frontend/gateways/http/Shipping.gateway.ts"],
+    "functions": ["src/shipping/src/shipping_service.rs:get_quote", "src/shipping/src/shipping_service.rs:ship_order",
+                  "src/checkout/main.go:checkout.quoteShipping", "src/checkout/main.go:checkout.shipOrder",
+                  "src/frontend/gateways/http/Shipping.gateway.ts:ShippingGateway.getShippingCost"]
+   },
+   "neutral": {
+    "services": ["pb"],
+    "files": ["pb/demo.proto", "src/shipping/src/main.rs", "src/frontend/pages/api/shipping.ts"],
+    "functions": ["src/frontend/gateways/http/Shipping.gateway.ts:transformAddress", "src/frontend/gateways/http/Shipping.gateway.ts:transformCartItems",
+                  "src/frontend/pages/api/shipping.ts:*", "src/shipping/src/main.rs:main", "src/checkout/main.go:checkout.PlaceOrder",
+                  "src/checkout/main.go:checkout.prepareOrderItemsAndShippingQuoteFromCart"]
+   },
+   "evidence": ["src/shipping/src/shipping_service.rs:21 (#[post(\"/get-quote\")] at 20)", "src/shipping/src/shipping_service.rs:50 (#[post(\"/ship-order\")] at 49)",
+                "JSON types: src/shipping/src/shipping_service/shipping_types.rs:25 GetQuoteRequest, 38 GetQuoteResponse, 49 ShipOrderRequest, 55 ShipOrderResponse",
+                "src/checkout/main.go:485 (POST /get-quote at 494)", "src/checkout/main.go:621 (POST /ship-order at 630)",
+                "src/frontend/gateways/http/Shipping.gateway.ts:25 (fetch /get-quote at 31)"]
+  },
+  {
+   "id": "T5",
+   "title": "CurrencyService C++ gRPC impact",
+   "prompt": "Refactor the gRPC methods `CurrencyService.Convert` and `CurrencyService.GetSupportedCurrencies` (for example, change their request and response messages). Find the functions that implement them and every function in other services that calls either of them.",
+   "gold": {
+    "services": ["currency", "checkout", "frontend"],
+    "files": ["pb/demo.proto", "src/currency/src/server.cpp", "src/checkout/main.go", "src/frontend/gateways/rpc/Currency.gateway.ts"],
+    "functions": ["src/currency/src/server.cpp:CurrencyService.Convert", "src/currency/src/server.cpp:CurrencyService.GetSupportedCurrencies",
+                  "src/checkout/main.go:checkout.convertCurrency", "src/frontend/gateways/rpc/Currency.gateway.ts:CurrencyGateway.convert",
+                  "src/frontend/gateways/rpc/Currency.gateway.ts:CurrencyGateway.getSupportedCurrencies"]
+   },
+   "neutral": {
+    "services": ["pb"],
+    "files": ["src/frontend/pages/api/currency.ts", "src/frontend/pages/api/shipping.ts", "src/frontend/services/ProductCatalog.service.ts"],
+    "functions": ["src/frontend/pages/api/currency.ts:*", "src/frontend/pages/api/shipping.ts:*", "src/frontend/services/ProductCatalog.service.ts:*",
+                  "src/checkout/main.go:checkout.prepOrderItems", "src/checkout/main.go:checkout.prepareOrderItemsAndShippingQuoteFromCart"]
+   },
+   "evidence": ["src/currency/src/server.cpp:203", "src/currency/src/server.cpp:143", "src/checkout/main.go:562 (call at 563)",
+                "src/frontend/gateways/rpc/Currency.gateway.ts:12 (call at 14)", "src/frontend/gateways/rpc/Currency.gateway.ts:17 (call at 19)"]
+  },
+  {
+   "id": "T6",
+   "title": "Multi-hop CheckoutService/PlaceOrder downstream blast radius",
+   "prompt": "Starting from the gRPC method `CheckoutService.PlaceOrder` (implemented in the checkout service), find every downstream service it reaches over gRPC, HTTP or Kafka: directly (1 hop) and through the outgoing calls of those services (2 hops). For each downstream service, name the function that handles the request or consumes the message. Do not list the checkout service itself, its callers, or infrastructure.",
+   "gold": {
+    "services": ["cart", "product-catalog", "currency", "shipping", "payment", "email", "accounting", "fraud-detection", "quote"],
+    "files": ["src/cart/src/services/CartService.cs", "src/product-catalog/main.go", "src/currency/src/server.cpp", "src/shipping/src/shipping_service.rs",
+              "src/payment/index.js", "src/email/email_server.rb", "src/accounting/Consumer.cs", "src/fraud-detection/src/main/kotlin/frauddetection/main.kt",
+              "src/quote/app/routes.php"],
+    "functions": ["src/cart/src/services/CartService.cs:CartService.GetCart", "src/cart/src/services/CartService.cs:CartService.EmptyCart",
+                  "src/product-catalog/main.go:productCatalog.GetProduct", "src/currency/src/server.cpp:CurrencyService.Convert",
+                  "src/shipping/src/shipping_service.rs:get_quote", "src/shipping/src/shipping_service.rs:ship_order",
+                  "src/payment/index.js:chargeServiceHandler", "src/accounting/Consumer.cs:Consumer.ExecuteAsync",
+                  "src/accounting/Consumer.cs:Consumer.ProcessMessage", "src/fraud-detection/src/main/kotlin/frauddetection/main.kt:main"]
+   },
+   "neutral": {
+    "services": ["pb", "checkout", "frontend", "kafka"],
+    "files": ["pb/demo.proto", "src/checkout/main.go", "src/checkout/kafka/producer.go", "src/payment/charge.js", "src/shipping/src/shipping_service/quote.rs",
+              "src/shipping/src/main.rs"],
+    "functions": ["src/checkout/main.go:*", "src/checkout/kafka/producer.go:*", "src/payment/charge.js:charge", "src/email/email_server.rb:send_email",
+                  "src/quote/app/routes.php:calculateQuote", "src/shipping/src/shipping_service/quote.rs:*", "src/accounting/Consumer.cs:Consumer.Consumer"]
+   },
+   "evidence": ["PlaceOrder src/checkout/main.go:306 calls prepareOrderItemsAndShippingQuoteFromCart (getUserCart, prepOrderItems, quoteShipping, convertCurrency), chargeCard, shipOrder, emptyUserCart, sendOrderConfirmation, sendToPostProcessor",
+                "cart: src/cart/src/services/CartService.cs:48, 74", "product-catalog: src/product-catalog/main.go:389", "currency: src/currency/src/server.cpp:203",
+                "shipping: src/shipping/src/shipping_service.rs:21, 50", "payment: src/payment/index.js:12 (registered at 46)",
+                "email (Ruby, anonymous Sinatra route, files and service only): src/email/email_server.rb:43 post \"/send_order_confirmation\"",
+                "accounting via kafka:orders: src/accounting/Consumer.cs:53, 83", "fraud-detection via kafka:orders: main.kt:31",
+                "quote, 2 hops via shipping request_quote src/shipping/src/shipping_service/quote.rs:48 (anonymous Slim route, files and service only): src/quote/app/routes.php:52 post('/getquote')"]
+  },
+  {
+   "id": "T7",
+   "title": "Honest gap control: PaymentService/Charge (JS gRPC server)",
+   "prompt": "Add a new field to `ChargeRequest`, the request message of the gRPC method `PaymentService.Charge` defined in `pb/demo.proto`. Find the functions that implement `Charge` and every function in other services that calls it.",
+   "gold": {
+    "services": ["payment", "checkout"],
+    "files": ["pb/demo.proto", "src/payment/index.js", "src/payment/charge.js", "src/checkout/main.go"],
+    "functions": ["src/payment/index.js:chargeServiceHandler", "src/payment/charge.js:charge", "src/checkout/main.go:checkout.chargeCard"]
+   },
+   "neutral": {
+    "services": ["pb"],
+    "files": [],
+    "functions": ["src/checkout/main.go:checkout.PlaceOrder"]
+   },
+   "evidence": ["src/payment/index.js:12 (registered as charge at 46)", "src/payment/charge.js:27 (reads request.creditCard and amount)",
+                "src/checkout/main.go:573 (call at 581)"]
+  }
+ ]
+}
