@@ -1,0 +1,5 @@
+2 runs pending over 1 issues -> results\arena\smoke2_v3\swe_lite_track1.jsonl
+django__django-13158: C1, C2
+  C1: tokens=106650 turns=5 mcp=2 file@1=1.0 func@5=1.0 
+  C2: tokens=60049 turns=7 mcp=1 file@1=1.0 func@5=1.0 
+done

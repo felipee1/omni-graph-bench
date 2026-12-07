@@ -1,0 +1,12 @@
+8 runs pending over 2 issues -> results\arena\smoke2\swe_lite_track1.jsonl
+django__django-14238: C0, C1, C2, C3
+  C0: tokens=45495 turns=2 mcp=0 file@1=1.0 func@5=1.0 
+  C3: tokens=46744 turns=2 mcp=0 file@1=1.0 func@5=1.0 
+  C1: tokens=47422 turns=2 mcp=0 file@1=1.0 func@5=1.0 
+  C2: tokens=46976 turns=2 mcp=0 file@1=1.0 func@5=1.0 
+sympy__sympy-15678: C0, C1, C2, C3
+  C0: tokens=66428 turns=3 mcp=0 file@1=1.0 func@5=1.0 
+  C1: tokens=69351 turns=3 mcp=0 file@1=1.0 func@5=1.0 
+  C3: tokens=90274 turns=4 mcp=0 file@1=1.0 func@5=1.0 
+  C2: tokens=46008 turns=2 mcp=0 file@1=1.0 func@5=1.0 
+done

@@ -68,10 +68,10 @@ def remove(path: Path) -> None:
 
 
 @contextmanager
-def checkout(repo: str, sha: str) -> Iterator[Path]:
+def checkout(repo: str, sha: str, parent: Path | None = None) -> Iterator[Path]:
     source = mirror(repo, sha)
     # the folder name becomes OmniGraph's project name: keep it the same across commits so embed calls repeat exactly
-    target = CHECKOUTS / sha[:12] / repo.split("/")[-1]
+    target = (parent or CHECKOUTS / sha[:12]) / repo.split("/")[-1]
     remove(target.parent)
     target.mkdir(parents=True)
     try:

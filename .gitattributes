@@ -1,1 +1,2 @@
 results/** -text
+bench/arena_instructions/** -text
