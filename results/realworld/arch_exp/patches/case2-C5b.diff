@@ -1,0 +1,28 @@
+diff --git a/src/accounting/Consumer.cs b/src/accounting/Consumer.cs
+index a8921874d..a3751d812 100644
+--- a/src/accounting/Consumer.cs
++++ b/src/accounting/Consumer.cs
+@@ -88,0 +89,4 @@ internal class Consumer : BackgroundService
++            if (order.HasPromoCode)
++            {
++                Log.OrderPromoCode(_logger, order.PromoCode);
++            }
+diff --git a/src/accounting/Log.cs b/src/accounting/Log.cs
+index 5202fa969..a1bd022f8 100644
+--- a/src/accounting/Log.cs
++++ b/src/accounting/Log.cs
+@@ -16,0 +17,6 @@ namespace Accounting
++        [LoggerMessage(
++            Level = LogLevel.Information,
++            EventName = "accounting.order.promo_code",
++            Message = "Order promo code: {promoCode}")]
++        public static partial void OrderPromoCode(ILogger logger, string promoCode);
++
+diff --git a/src/fraud-detection/src/main/kotlin/frauddetection/main.kt b/src/fraud-detection/src/main/kotlin/frauddetection/main.kt
+index 3d8e72fe5..e692ea7bb 100644
+--- a/src/fraud-detection/src/main/kotlin/frauddetection/main.kt
++++ b/src/fraud-detection/src/main/kotlin/frauddetection/main.kt
+@@ -71,0 +72,3 @@ fun main() {
++                    if (orders.hasPromoCode()) {
++                        logger.info("Order promo code: ${orders.promoCode}")
++                    }
