@@ -453,6 +453,7 @@ def completed(out: Path) -> set[tuple[str, str]]:
 
 
 def main(argv: list[str] | None = None) -> None:
+    global INSTRUCTIONS
     parser = argparse.ArgumentParser(prog="python -m bench.arena")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--seed", type=int, default=42)
@@ -463,7 +464,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--instances", default="", help="comma-separated instance ids from the Track 1 list; default: all")
     parser.add_argument("--index-omni", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--brief", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--instructions", type=Path, default=INSTRUCTIONS, help="folder holding C1.md-C3.md")
     args = parser.parse_args(argv)
+    INSTRUCTIONS = args.instructions
     if args.index_omni:
         index_omni(args.index_omni, args.brief)
         return
@@ -474,7 +477,8 @@ def main(argv: list[str] | None = None) -> None:
     work = [(by_id[i], [c for c in conditions if (i, c) not in done]) for i in ids]
     work = [(item, pending) for item, pending in work if pending]
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    meta = {"omni_graph_commit": omni_commit(), "omni_graph_version": version("omni-graph"), "seed": args.seed}
+    meta = {"omni_graph_commit": omni_commit(), "omni_graph_version": version("omni-graph"), "seed": args.seed,
+            "instructions_dir": args.instructions.name}
     ctx = Context(args, args.out, meta)
     print(f"{sum(len(p) for _, p in work)} runs pending over {len(work)} issues -> {args.out}", flush=True)
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:

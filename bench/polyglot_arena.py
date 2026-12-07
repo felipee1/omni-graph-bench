@@ -484,7 +484,8 @@ def run_phase2(args: argparse.Namespace) -> None:
     done = {(r["task_id"], r["condition"]) for r in read_jsonl(args.out) if not r.get("infrastructure_failure")}
     tasks = [t for t in load_tasks() if not args.tasks or t["id"] in args.tasks.split(",")]
     conditions = [c for c in args.conditions.split(",") if c]
-    meta = {"omni_graph_commit": omni_commit(), "omni_graph_version": version("omni-graph"), "seed": args.seed, "repo_sha": SHA}
+    meta = {"omni_graph_commit": omni_commit(), "omni_graph_version": version("omni-graph"), "seed": args.seed, "repo_sha": SHA,
+            "instructions_dir": args.instructions.name}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     pending = sum(1 for t in tasks for c in conditions if (t["id"], c) not in done)
     print(f"{pending} runs pending over {len(tasks)} tasks -> {args.out}", flush=True)
@@ -522,6 +523,7 @@ def phase2_report(path: Path) -> str:
 
 
 def main(argv: list[str] | None = None) -> None:
+    global POLY_INSTRUCTIONS
     parser = argparse.ArgumentParser(prog="python -m bench.polyglot_arena")
     parser.add_argument("phase", choices=["index", "audit", "verify", "run", "report"])
     parser.add_argument("only", nargs="*", default=[], help="index: only these conditions (C1, C2, C3), keeping the others")
@@ -530,7 +532,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--model", default="sonnet", help="CLI model alias, billed to the subscription")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--out", type=Path, default=PHASE2)
+    parser.add_argument("--instructions", type=Path, default=POLY_INSTRUCTIONS, help="folder holding C1.md-C3.md")
     args = parser.parse_args(argv)
+    POLY_INSTRUCTIONS = args.instructions
     if args.phase == "index":
         index_all(args.only)
     elif args.phase == "verify":
