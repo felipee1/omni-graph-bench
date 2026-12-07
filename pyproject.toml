@@ -46,5 +46,6 @@ pythonpath = ["."]
 
 [tool.ruff.lint.per-file-ignores]
 "bench/exp1.py" = ["E501"]  # inline SVG markup
+"bench/polyglot_arena.py" = ["E501"]  # report strings and pinned reference call sites
 "bench/arena.py" = ["E501"]  # verbatim prompt template and provenance strings
 "bench/claude_stream.py" = ["E501"]  # verbatim copy of omni-graph-v2 arena/stream.py (sha256 2c8eb1f7...)
