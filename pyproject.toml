@@ -49,5 +49,7 @@ pythonpath = ["."]
 "bench/polyglot_arena.py" = ["E501"]  # report strings and pinned reference call sites
 "bench/realworld_arena.py" = ["E501"]  # verbatim task prompts and row fields
 "tests/test_realworld.py" = ["E501"]  # inline source fixtures in four languages
+"bench/arch_arena.py" = ["E501"]  # verbatim stage prompts and report rows
+"tests/test_arch.py" = ["E501"]  # inline plan and stream fixtures
 "bench/arena.py" = ["E501"]  # verbatim prompt template and provenance strings
 "bench/claude_stream.py" = ["E501"]  # verbatim copy of omni-graph-v2 arena/stream.py (sha256 2c8eb1f7...)
