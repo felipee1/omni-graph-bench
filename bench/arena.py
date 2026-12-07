@@ -43,6 +43,7 @@ SOURCES = {
     "C2": "C3's workflow template with graphifyy 0.9.126 MCP tool names (query_graph question, get_node, get_neighbors, shortest_path); "
           "the verbatim upstream antigravity-rules.md block in arena_instructions/upstream/C2.md got 0 MCP calls in smoke2_v2",
     "C3": "task specification (OmniGraph general workflow instruction)",
+    "C4": "none; the OmniGraph brief is prepended to the prompt (exploratory pre-hook arm, not in the preregistered family)",
 }
 RUN_TIMEOUT, INDEX_TIMEOUT = 600, 1800
 # identical for C0-C3: editing, web, subagents and every unrelated built-in; the model keeps Bash, Glob, Grep, Read + the condition's MCP tools
@@ -53,7 +54,19 @@ DISALLOWED = ",".join([
     "Monitor", "PowerShell", "PushNotification", "RemoteTrigger", "ReportFindings", "ScheduleWakeup", "SendMessage", "Skill", "ToolSearch"])
 # MCP schemas load up front instead of behind ToolSearch, so the model can call them on turn 1 and their prompt cost is measured
 AGENT_ENV = {"ENABLE_TOOL_SEARCH": "false"}
-SERVER_INSTRUCTIONS = {
+# C4: brief computed before launch and prepended; MCP schemas stay deferred, so ToolSearch must stay allowed to reach omni_search
+PREHOOK = "C4"
+PREHOOK_HEAD = "## Pre-fetched Codebase Context (OmniGraph)"
+PREHOOK_HINT = "If you need more information not listed above, use the omni_search tool (or Grep/Read) to find it."
+
+
+def agent_settings(condition: str) -> tuple[dict[str, str], str]:
+    if condition == PREHOOK:
+        return {"ENABLE_TOOL_SEARCH": "true"}, DISALLOWED.removesuffix(",ToolSearch")
+    return AGENT_ENV, DISALLOWED
+
+
+SERVER_INSTRUCTIONS = {"C4": "",
     "C1": "Graph first: search_graph for symbols, trace_path for relationships, get_code_snippet for source, query_graph for multi-hop, and "
           "get_architecture for overview. Use search_code/grep for literals or coverage gaps. The session project's index auto-refreshes; "
           "re-index others. Check cited-path coverage; paginate.",
@@ -221,6 +234,7 @@ class Mount:
     servers: dict[str, Any] = field(default_factory=dict)
     meta: dict[str, Any] = field(default_factory=dict)
     cleanup: Callable[[], None] = lambda: None
+    preamble: str = ""
 
 
 def measured(command: list[str], env: dict[str, str], log: Path) -> tuple[float, float, str]:
@@ -255,11 +269,13 @@ def mount_graphify(workspace: Path, state: Path) -> Mount:
                  {"index_seconds": seconds, "index_peak_mb": peak, "graph_bytes": graph.stat().st_size, "tool_version": "graphifyy 0.9.126"})
 
 
-def mount_omni(workspace: Path, state: Path) -> Mount:
-    seconds, peak, log = measured([sys.executable, "-m", "bench.arena", "--index-omni", str(workspace)], dict(os.environ),
-                                  state.parent / "C3-index.log")
+def mount_omni(workspace: Path, state: Path, prehook: bool = False) -> Mount:
+    brief_args = ["--brief", str(state / "problem.txt")] if prehook else []
+    seconds, peak, log = measured([sys.executable, "-m", "bench.arena", "--index-omni", str(workspace), *brief_args], dict(os.environ),
+                                  state.parent / f"{state.name}-index.log")
     info = json.loads(log.strip().splitlines()[-1])
     home = Path(info.pop("home"))
+    preamble = info.pop("brief", "")
     env = dict(os.environ, OMNI_HOME=str(home))
 
     def cleanup() -> None:
@@ -268,19 +284,33 @@ def mount_omni(workspace: Path, state: Path) -> Mount:
         shutil.rmtree(home, ignore_errors=True)
 
     return Mount({"omni": {"command": sys.executable, "args": ["-m", "omni.cli", "mcp"], "env": {"OMNI_HOME": str(home)}}},
-                 {"index_seconds": seconds, "index_peak_mb": peak, **info, "tool_version": f"omni-graph {version('omni-graph')}"}, cleanup)
+                 {"index_seconds": seconds, "index_peak_mb": peak, **info, "tool_version": f"omni-graph {version('omni-graph')}"}, cleanup,
+                 preamble)
 
 
-def index_omni(workspace: Path) -> None:
-    from bench.drivers.omnigraph import OmniGraphDriver
+def index_omni(workspace: Path, brief_from: Path | None = None) -> None:
+    from omni.tools import dispatch
+
+    from bench.drivers.omnigraph import QUERY_MAX_CHARS, OmniGraphDriver
 
     driver = OmniGraphDriver()
     stats = driver.index(workspace, workspace.name, use_cache=True)
+    extra: dict[str, Any] = {}
+    if brief_from:
+        start = time.perf_counter()
+        found = dispatch(driver.service, "omni_brief", {"query": brief_from.read_text(encoding="utf-8")[:QUERY_MAX_CHARS],
+                                                        "workspace_path": str(workspace), "intent": "debug"})
+        if not isinstance(found.get("brief"), str):
+            raise RuntimeError(f"omni_brief returned no brief: {str(found)[:500]}")
+        extra = {"brief": found["brief"], "prehook_ms": round((time.perf_counter() - start) * 1000, 1),
+                 "prehook_brief_tokens": found.get("tokens")}
     driver.service.close()
-    print(json.dumps({"home": str(driver.home), "symbols": stats.units, **{k: v for k, v in stats.extra.items() if k != "report"}}))
+    print(json.dumps({"home": str(driver.home), "symbols": stats.units, **{k: v for k, v in stats.extra.items() if k != "report"},
+                      **extra}))
 
 
-MOUNTS: dict[str, Callable[[Path, Path], Mount]] = {"C1": mount_cbm, "C2": mount_graphify, "C3": mount_omni}
+MOUNTS: dict[str, Callable[[Path, Path], Mount]] = {"C1": mount_cbm, "C2": mount_graphify, "C3": mount_omni,
+                                                    "C4": lambda w, s: mount_omni(w, s, prehook=True)}
 
 
 def kill(pids: set[int]) -> None:
@@ -289,11 +319,12 @@ def kill(pids: set[int]) -> None:
             psutil.Process(pid).kill()
 
 
-def agent(workspace: Path, config: Path, prompt: str, model: str) -> tuple[str, str, int | None, bool, float]:
-    env = {k: v for k, v in os.environ.items() if k not in STRIPPED_ENV} | AGENT_ENV
+def agent(workspace: Path, config: Path, prompt: str, model: str, condition: str = "") -> tuple[str, str, int | None, bool, float]:
+    agent_env, disallowed = agent_settings(condition)
+    env = {k: v for k, v in os.environ.items() if k not in STRIPPED_ENV} | agent_env
     command = [shutil.which("claude") or "claude", "-p", "--output-format", "stream-json", "--verbose", "--dangerously-skip-permissions",
                "--strict-mcp-config", "--mcp-config", str(config), "--setting-sources", "project,local",
-               "--disallowedTools", DISALLOWED, *(["--model", model] if model else [])]
+               "--disallowedTools", disallowed, *(["--model", model] if model else [])]
     started = time.perf_counter()
     proc = psutil.Popen(command, cwd=workspace, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                         text=True, encoding="utf-8", errors="replace")
@@ -346,8 +377,11 @@ def run_condition(item: Instance, condition: str, workspace: Path, mount: Mount,
     config = workspace.parent.parent / f"{condition}-mcp.json"
     config.write_text(json.dumps({"mcpServers": mount.servers}), encoding="utf-8")
     prompt = TEMPLATE.format(problem_statement=item.problem_statement)
+    if mount.preamble:
+        prompt = f"{PREHOOK_HEAD}\n\n{mount.preamble.strip()}\n\n{PREHOOK_HINT}\n\n{prompt}"
+    agent_env, disallowed = agent_settings(condition)
     try:
-        out, err, code, timed_out, seconds = agent(workspace, config, prompt, ctx.args.model)
+        out, err, code, timed_out, seconds = agent(workspace, config, prompt, ctx.args.model, condition)
     finally:
         mount.cleanup()
     base = summary(out)
@@ -365,7 +399,8 @@ def run_condition(item: Instance, condition: str, workspace: Path, mount: Mount,
             "model": base["model_reported"], "subscription_auth": audit["api_key_source"] == "none",
             "instruction_sha256": sha256(text) if text else None, "instruction_tokens": math.ceil(len(text.encode("utf-8")) / 4),
             "instruction_tokens_method": "utf-8 bytes / 4 (estimate)", "instruction_source": SOURCES[condition],
-            "prompt_sha256": sha256(prompt), "template_sha256": sha256(TEMPLATE), "disallowed_tools": DISALLOWED, "agent_env": AGENT_ENV,
+            "prompt_sha256": sha256(prompt), "template_sha256": sha256(TEMPLATE), "disallowed_tools": disallowed, "agent_env": agent_env,
+            "prehook_ms": mount.meta.get("prehook_ms"), "prehook_brief_tokens": mount.meta.get("prehook_brief_tokens"),
             "gold_functions": len(official_gold(item).functions),
             "total_tokens": base["total_tokens"], "non_cached_tokens": base["non_cached_tokens"],
             "cache_read_tokens": base["cache_read_input_tokens"], "cache_creation_tokens": base["cache_creation_input_tokens"],
@@ -384,6 +419,7 @@ def attempt(item: Instance, condition: str, root: Path, ctx: Context) -> dict[st
         with checkout(item.repo, item.base_commit, root / condition) as workspace:
             state = root / f"{condition}-state"
             state.mkdir(parents=True, exist_ok=True)
+            (state / "problem.txt").write_text(item.problem_statement, encoding="utf-8")
             maker = MOUNTS.get(condition)
             return run_condition(item, condition, workspace, maker(workspace, state) if maker else Mount(), ctx)
     except (RuntimeError, OSError, ValueError, subprocess.SubprocessError, psutil.Error) as error:
@@ -424,12 +460,14 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--model", default="sonnet", help="CLI model alias, billed to the subscription; empty: the CLI default")
     parser.add_argument("--out", type=Path, default=OUT_DIR / "swe_lite_track1.jsonl")
     parser.add_argument("--jobs", type=int, default=1)
+    parser.add_argument("--instances", default="", help="comma-separated instance ids from the Track 1 list; default: all")
     parser.add_argument("--index-omni", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--brief", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.index_omni:
-        index_omni(args.index_omni)
+        index_omni(args.index_omni, args.brief)
         return
-    ids = select(args.seed)[: args.limit]
+    ids = [i for i in select(args.seed) if not args.instances or i in args.instances.split(",")][: args.limit]
     by_id = {i.instance_id: i for i in load("swe_lite")}
     done = completed(args.out)
     conditions = [c for c in args.conditions.split(",") if c]

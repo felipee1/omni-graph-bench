@@ -92,3 +92,12 @@ def test_names_target_matches_whole_function_names_only() -> None:
     item = Instance("x", "r/r", "sha", "Calling QuerySet.filter_by breaks", "", ["a.py:QuerySet.filter", "a.py:helper"])
     assert not names_target(item)
     assert names_target(Instance("x", "r/r", "sha", "helper() crashes", "", ["a.py:QuerySet.filter", "a.py:helper"]))
+
+
+def test_prehook_arm_defers_mcp_and_keeps_tool_search() -> None:
+    from bench.arena import DISALLOWED, agent_settings
+
+    env, disallowed = agent_settings("C4")
+    assert env == {"ENABLE_TOOL_SEARCH": "true"} and "ToolSearch" not in disallowed.split(",")
+    assert disallowed.split(",") == [t for t in DISALLOWED.split(",") if t != "ToolSearch"]
+    assert agent_settings("C3") == ({"ENABLE_TOOL_SEARCH": "false"}, DISALLOWED)

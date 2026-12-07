@@ -1,0 +1,6 @@
+2 runs pending over 2 issues -> results\arena\prehook_exp\c4_probe.jsonl
+django__django-13158: C4
+  C4: tokens=44516 turns=5 mcp=0 file@1=1.0 func@5=1.0 
+sympy__sympy-11870: C4
+  C4: tokens=122436 turns=10 mcp=0 file@1=0.0 func@5=0.0 
+done
