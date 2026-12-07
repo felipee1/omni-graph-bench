@@ -1,0 +1,59 @@
+diff --git a/compose.yaml b/compose.yaml
+index bf2c484e7..a1b5d7eee 100644
+--- a/compose.yaml
++++ b/compose.yaml
+@@ -622,0 +623 @@ services:
++      - SHIPPING_ADDR
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 98594e78e..f2beedcb2 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -7,0 +8 @@
++import json
+@@ -9,0 +11 @@ import random
++import urllib.request
+@@ -10,0 +13 @@ from concurrent import futures
++from http.client import HTTPException
+@@ -40,0 +44 @@ first_run = True
++SHIPPING_TIMEOUT_SECONDS = 5
+@@ -115,0 +120,38 @@ def get_product_list(request_product_ids):
++def filter_affordable_shipping(product_ids, address, max_shipping_usd):
++    max_shipping_nanos = round(max_shipping_usd * 1_000_000_000)
++    affordable_ids = []
++    for product_id in product_ids:
++        cost_nanos = get_shipping_cost_nanos(product_id, address)
++        if cost_nanos is not None and cost_nanos <= max_shipping_nanos:
++            affordable_ids.append(product_id)
++    return affordable_ids
++
++
++def get_shipping_cost_nanos(product_id, address):
++    payload = {
++        "items": [{"product_id": product_id, "quantity": 1}],
++        "address": {
++            "street_address": address.street_address,
++            "city": address.city,
++            "state": address.state,
++            "country": address.country,
++            "zip_code": address.zip_code,
++        },
++    }
++    request = urllib.request.Request(
++        f"{shipping_addr}/get-quote",
++        data=json.dumps(payload).encode(),
++        headers={
++            "Content-Type": "application/json",
++            "X-Caller-Service": "recommendation",
++        },
++    )
++    try:
++        with urllib.request.urlopen(request, timeout=SHIPPING_TIMEOUT_SECONDS) as response:
++            cost = json.load(response)["cost_usd"]
++        return int(cost["units"]) * 1_000_000_000 + int(cost["nanos"])
++    except (OSError, HTTPException, ValueError, KeyError, TypeError) as e:
++        logger.warning(f"Shipping quote unavailable for product id {product_id}: {e}")
++        return None
++
++
+@@ -154,0 +197 @@ if __name__ == "__main__":
++    shipping_addr = must_map_env('SHIPPING_ADDR')
