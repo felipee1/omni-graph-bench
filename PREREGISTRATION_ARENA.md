@@ -84,4 +84,4 @@ Per row: total, non-cached, cache-read and cache-creation tokens; first-turn and
   - C2 called MCP on turn 1: `query_graph -> Grep -> Read(L428+90) -> Read(L285+60) -> Read(L1775+10) -> Read(L915+90)`. 1 MCP call, 7 turns, 60,049 tokens, first-turn prompt 12,274, File@1 = Func@5 = 1.
 
   Smoke rows are not confirmatory data.
-- **Deviations:** none yet.
+- **Deviations:** none in data collection. After the run, I added the section 6 tests to `bench/arena_report.py` exactly as specified there, reusing `bench/stats.py` (no change to the protocol).

@@ -1,0 +1,102 @@
+80 runs pending over 20 issues -> results\arena\swe_lite_track1.jsonl
+django__django-13158: C0, C1, C2, C3
+  C3: tokens=68589 turns=6 mcp=1 file@1=1.0 func@5=1.0 
+  C1: tokens=102389 turns=5 mcp=2 file@1=1.0 func@5=1.0 
+  C0: tokens=34787 turns=6 mcp=0 file@1=1.0 func@5=1.0 
+  C2: tokens=58231 turns=6 mcp=1 file@1=1.0 func@5=1.0 
+sympy__sympy-18087: C0, C1, C2, C3
+  C0: tokens=56405 turns=6 mcp=0 file@1=1.0 func@5=1.0 
+  C2: tokens=67602 turns=6 mcp=1 file@1=1.0 func@5=1.0 
+  C3: tokens=72132 turns=5 mcp=1 file@1=1.0 func@5=0.0 
+  C1: tokens=168847 turns=10 mcp=4 file@1=1.0 func@5=1.0 
+scikit-learn__scikit-learn-25638: C0, C1, C2, C3
+  C2: tokens=76611 turns=5 mcp=1 file@1=1.0 func@5=1.0 
+  C0: tokens=43677 turns=4 mcp=0 file@1=1.0 func@5=1.0 
+  C3: tokens=76776 turns=6 mcp=2 file@1=1.0 func@5=1.0 
+  C1: tokens=118267 turns=8 mcp=4 file@1=1.0 func@5=1.0 
+matplotlib__matplotlib-24265: C0, C1, C2, C3
+  C1: tokens=81650 turns=5 mcp=2 file@1=1.0 func@5=1.0 
+  C0: tokens=23919 turns=3 mcp=0 file@1=1.0 func@5=1.0 
+  C3: tokens=53892 turns=3 mcp=1 file@1=1.0 func@5=1.0 
+  C2: tokens=49502 turns=4 mcp=1 file@1=1.0 func@5=1.0 
+django__django-13265: C0, C1, C2, C3
+  C0: tokens=39122 turns=5 mcp=0 file@1=1.0 func@5=1.0 
+  C3: tokens=74751 turns=5 mcp=1 file@1=1.0 func@5=1.0 
+  C1: tokens=92785 turns=5 mcp=3 file@1=1.0 func@5=1.0 
+  C2: tokens=56587 turns=5 mcp=1 file@1=1.0 func@5=1.0 
+sympy__sympy-24909: C0, C1, C2, C3
+  C0: tokens=20737 turns=2 mcp=0 file@1=1.0 func@5=1.0 
+  C2: tokens=68244 turns=4 mcp=1 file@1=1.0 func@5=1.0 
+  C1: tokens=105498 turns=7 mcp=4 file@1=1.0 func@5=1.0 
+  C3: tokens=47530 turns=3 mcp=1 file@1=1.0 func@5=1.0 
+scikit-learn__scikit-learn-15512: C0, C1, C2, C3
+  C0: tokens=25913 turns=2 mcp=0 file@1=1.0 func@5=1.0 
+  C1: tokens=86693 turns=6 mcp=2 file@1=1.0 func@5=1.0 
+  C3: tokens=54728 turns=3 mcp=1 file@1=1.0 func@5=1.0 
+  C2: tokens=47648 turns=3 mcp=1 file@1=1.0 func@5=1.0 
+matplotlib__matplotlib-23314: C0, C1, C2, C3
+  C2: tokens=71051 turns=7 mcp=1 file@1=1.0 func@5=1.0 
+  C1: tokens=105676 turns=6 mcp=3 file@1=1.0 func@5=1.0 
+  C3: tokens=50065 turns=4 mcp=2 file@1=1.0 func@5=1.0 
+  C0: tokens=35680 turns=6 mcp=0 file@1=1.0 func@5=1.0 
+django__django-11019: C0, C1, C2, C3
+  C3: tokens=50427 turns=4 mcp=1 file@1=1.0 func@5=1.0 
+  C2: tokens=68442 turns=5 mcp=1 file@1=1.0 func@5=1.0 
+  C0: tokens=48559 turns=4 mcp=0 file@1=1.0 func@5=1.0 
+  C1: tokens=105947 turns=6 mcp=2 file@1=1.0 func@5=1.0 
+sympy__sympy-14317: C0, C1, C2, C3
+  C1: tokens=77565 turns=5 mcp=2 file@1=1.0 func@5=1.0 
+  C2: tokens=48804 turns=5 mcp=1 file@1=1.0 func@5=1.0 
+  C3: tokens=50953 turns=4 mcp=3 file@1=1.0 func@5=1.0 
+  C0: tokens=31893 turns=5 mcp=0 file@1=1.0 func@5=1.0 
+scikit-learn__scikit-learn-11281: C0, C1, C2, C3
+  C3: tokens=53660 turns=3 mcp=1 file@1=1.0 func@5=1.0 
+  C0: tokens=26883 turns=2 mcp=0 file@1=1.0 func@5=1.0 
+  C1: tokens=82374 turns=5 mcp=2 file@1=1.0 func@5=1.0 
+  C2: tokens=52408 turns=4 mcp=1 file@1=1.0 func@5=1.0 
+matplotlib__matplotlib-24970: C0, C1, C2, C3
+  C3: tokens=48938 turns=3 mcp=2 file@1=1.0 func@5=1.0 
+  C0: tokens=30086 turns=3 mcp=0 file@1=1.0 func@5=1.0 
+  C2: tokens=63892 turns=4 mcp=1 file@1=1.0 func@5=1.0 
+  C1: tokens=99265 turns=5 mcp=2 file@1=1.0 func@5=1.0 
+django__django-14608: C0, C1, C2, C3
+  C1: tokens=81792 turns=5 mcp=2 file@1=1.0 func@5=1.0 
+  C2: tokens=47064 turns=5 mcp=1 file@1=1.0 func@5=1.0 
+  C3: tokens=49347 turns=3 mcp=1 file@1=1.0 func@5=1.0 
+  C0: tokens=34582 turns=6 mcp=0 file@1=1.0 func@5=1.0 
+sympy__sympy-11870: C0, C1, C2, C3
+  C1: tokens=199195 turns=9 mcp=3 file@1=0.0 func@5=0.0 
+  C2: tokens=98803 turns=8 mcp=1 file@1=0.0 func@5=0.0 
+  C3: tokens=108099 turns=13 mcp=5 file@1=0.0 func@5=0.0 
+  C0: tokens=72692 turns=9 mcp=0 file@1=0.0 func@5=1.0 
+scikit-learn__scikit-learn-14092: C0, C1, C2, C3
+  C0: tokens=38363 turns=4 mcp=0 file@1=1.0 func@5=1.0 
+  C3: tokens=55481 turns=5 mcp=3 file@1=1.0 func@5=1.0 
+  C1: tokens=83651 turns=6 mcp=5 file@1=1.0 func@5=1.0 
+  C2: tokens=66211 turns=5 mcp=1 file@1=1.0 func@5=1.0 
+django__django-13315: C0, C1, C2, C3
+  C1: tokens=105365 turns=5 mcp=2 file@1=1.0 func@5=1.0 
+  C0: tokens=35863 turns=3 mcp=0 file@1=1.0 func@5=1.0 
+  C3: tokens=49056 turns=4 mcp=1 file@1=1.0 func@5=1.0 
+  C2: tokens=69725 turns=7 mcp=1 file@1=1.0 func@5=1.0 
+sympy__sympy-15609: C0, C1, C2, C3
+  C1: tokens=78314 turns=4 mcp=2 file@1=1.0 func@5=1.0 
+  C3: tokens=51625 turns=3 mcp=1 file@1=1.0 func@5=1.0 
+  C2: tokens=66973 turns=6 mcp=1 file@1=1.0 func@5=1.0 
+  C0: tokens=51897 turns=6 mcp=0 file@1=1.0 func@5=1.0 
+django__django-13658: C0, C1, C2, C3
+  C3: tokens=50873 turns=3 mcp=1 file@1=1.0 func@5=1.0 
+  C1: tokens=76690 turns=5 mcp=3 file@1=1.0 func@5=1.0 
+  C0: tokens=18795 turns=2 mcp=0 file@1=1.0 func@5=1.0 
+  C2: tokens=48031 turns=4 mcp=1 file@1=1.0 func@5=1.0 
+django__django-11910: C0, C1, C2, C3
+  C3: tokens=54294 turns=5 mcp=1 file@1=1.0 func@5=1.0 
+  C2: tokens=68742 turns=6 mcp=1 file@1=1.0 func@5=1.0 
+  C0: tokens=56459 turns=7 mcp=0 file@1=1.0 func@5=1.0 
+  C1: tokens=114432 turns=6 mcp=3 file@1=1.0 func@5=1.0 
+django__django-11815: C0, C1, C2, C3
+  C1: tokens=80176 turns=4 mcp=2 file@1=1.0 func@5=1.0 
+  C2: tokens=49209 turns=3 mcp=1 file@1=1.0 func@5=1.0 
+  C0: tokens=32476 turns=3 mcp=0 file@1=1.0 func@5=1.0 
+  C3: tokens=48284 turns=3 mcp=1 file@1=1.0 func@5=1.0 
+done

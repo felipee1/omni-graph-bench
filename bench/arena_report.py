@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from bench.arena import CONDITIONS, OUT_DIR, SERVER_INSTRUCTIONS, SOURCES, instruction, sha256
+from bench.stats import bootstrap_ci, holm, mcnemar, signed_rank
 
 COLUMNS = [("issue", "instance_id"), ("gold fns", "gold_functions"), ("cond", "condition"), ("auth", "auth"), ("model", "model"),
            ("servers", "servers"),
@@ -56,10 +57,43 @@ def means(rows: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+PREREGISTERED = ["total_tokens", "turns", "file_acc@5", "func_acc@5"]
+SECONDARY = ["non_cached_tokens", "first_turn_prompt_tokens", "wall_seconds", "file_acc@1", "func_acc@1"]
+
+
+def paired(rows: list[dict[str, Any]], treatment: str, baseline: str, metric: str) -> dict[str, Any]:
+    by = {(r["instance_id"], r["condition"]): float(r[metric]) for r in rows if r.get(metric) is not None}
+    ids = sorted({i for i, c in by if c == treatment} & {i for i, c in by if c == baseline})
+    xs, ys = [by[i, treatment] for i in ids], [by[i, baseline] for i in ids]
+    diffs = [x - y for x, y in zip(xs, ys, strict=True)]
+    binary = "acc@" in metric
+    low, high = bootstrap_ci(diffs)
+    return {"treatment": treatment, "baseline": baseline, "metric": metric, "n": len(ids),
+            "a": sum(xs) / len(xs), "b": sum(ys) / len(ys), "diff": sum(diffs) / len(diffs), "low": low, "high": high,
+            "test": "mcnemar_exact" if binary else "wilcoxon",
+            "p": mcnemar(xs, ys) if binary else signed_rank(diffs)}
+
+
+def tests(rows: list[dict[str, Any]]) -> str:
+    primary = [paired(rows, t, "C0", m) for t in ("C1", "C2", "C3") for m in PREREGISTERED]
+    for row, adjusted in zip(primary, holm([r["p"] for r in primary]), strict=True):
+        row["holm"] = f"{adjusted:.4f}"
+    secondary = [paired(rows, "C3", b, m) for b in ("C1", "C2") for m in PREREGISTERED]
+    secondary += [paired(rows, t, "C0", m) for t in ("C1", "C2", "C3") for m in SECONDARY]
+    lines = ["| treatment | baseline | metric | n | treat | base | diff [95% CI] | test | p | p_holm |", "|" + "---|" * 10]
+    for r in primary + secondary:
+        lines.append(f"| {r['treatment']} | {r['baseline']} | {r['metric']} | {r['n']} | {r['a']:.4g} | {r['b']:.4g} | "
+                     f"{r['diff']:+.4g} [{r['low']:+.4g}, {r['high']:+.4g}] | {r['test']} | {r['p']:.4f} | "
+                     f"{r.get('holm', 'secondary')} |")
+    return "\n".join(lines)
+
+
 def render(path: Path) -> str:
     rows, failed = latest(path)
     parts = [f"# Track 1 arena audit: `{path.name}`", "", f"{len(rows)} runs, {len(failed)} unresolved infrastructure failures.", "",
-             "## Per-run audit", "", table(rows), "", "## Condition means", "", means(rows), "", "## Tool sequences", ""]
+             "## Per-run audit", "", table(rows), "", "## Condition means", "", means(rows), "",
+             "## Preregistered tests (PREREGISTRATION_ARENA.md section 6)", "", tests(rows) if rows else "-", "",
+             "## Tool sequences", ""]
     for r in rows:
         calls = " -> ".join(r["tool_sequence"])
         parts.append(f"- **{r['instance_id']} {r['condition']}** ({len(r['tool_sequence'])} calls): {calls}")
