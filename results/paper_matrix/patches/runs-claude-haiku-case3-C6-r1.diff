@@ -1,0 +1,74 @@
+diff --git a/compose.yaml b/compose.yaml
+index bf2c484e7..a1b5d7eee 100644
+--- a/compose.yaml
++++ b/compose.yaml
+@@ -622,0 +623 @@ services:
++      - SHIPPING_ADDR
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 98594e78e..9c2ce91fa 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -7,0 +8 @@
++import json
+@@ -9,0 +11 @@ import random
++import urllib.request
+@@ -115,0 +118,59 @@ def get_product_list(request_product_ids):
++SHIPPING_QUOTE_TIMEOUT_SECONDS = 10
++
++
++def get_shipping_cost_usd(product_id, address):
++    """Estimate the USD shipping cost of a single unit of product_id.
++
++    `address` uses the frontend's camelCase shape:
++    {streetAddress, city, state, country, zipCode}.
++    Calls the shipping service over HTTP (POST /get-quote), which ADR-001
++    documents as the exception to the gRPC-between-services rule.
++    Raises on transport errors or a response without cost_usd.
++    """
++    shipping_addr = must_map_env('SHIPPING_ADDR')
++    body = json.dumps({
++        'items': [{'product_id': product_id, 'quantity': 1}],
++        'address': {
++            'street_address': address['streetAddress'],
++            'city': address['city'],
++            'state': address['state'],
++            'country': address['country'],
++            'zip_code': address['zipCode'],
++        },
++    }).encode('utf-8')
++    req = urllib.request.Request(
++        f'{shipping_addr}/get-quote',
++        data=body,
++        headers={'Content-Type': 'application/json'},
++        method='POST',
++    )
++    with urllib.request.urlopen(req, timeout=SHIPPING_QUOTE_TIMEOUT_SECONDS) as resp:
++        data = json.load(resp)
++
++    cost = data.get('cost_usd')
++    if not cost:
++        raise ValueError(f'no cost_usd in shipping quote for product {product_id}')
++    return cost['units'] + cost['nanos'] / 1e9
++
++
++def filter_affordable_shipping(product_ids, address, max_shipping_usd):
++    """Return the product_ids whose estimated shipping cost is <= max_shipping_usd.
++
++    One shipping quote is requested per product. Products whose quote fails
++    are excluded (fail closed) and logged. Input order is preserved.
++    """
++    with tracer.start_as_current_span("filter_affordable_shipping") as span:
++        span.set_attribute("demo.shipping.max_usd", max_shipping_usd)
++        affordable = []
++        for product_id in product_ids:
++            try:
++                cost = get_shipping_cost_usd(product_id, address)
++            except Exception as e:
++                logger.warning(f"filter_affordable_shipping: quote failed for product {product_id}: {e}")
++                continue
++            if cost <= max_shipping_usd:
++                affordable.append(product_id)
++        span.set_attribute("demo.shipping.affordable.count", len(affordable))
++        return affordable
++
++

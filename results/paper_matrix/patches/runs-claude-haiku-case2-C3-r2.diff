@@ -1,0 +1,236 @@
+diff --git a/pb/demo.proto b/pb/demo.proto
+index aed0c2ce8..46c637074 100644
+--- a/pb/demo.proto
++++ b/pb/demo.proto
+@@ -213,0 +214,2 @@ message OrderResult {
++    // Optional promo code applied to the order. Unset when no promo code was used.
++    optional string promo_code = 6;
+@@ -234,0 +237 @@ message PlaceOrderRequest {
++    optional string promo_code = 7;
+diff --git a/src/accounting/Consumer.cs b/src/accounting/Consumer.cs
+index a8921874d..2242dbd9c 100644
+--- a/src/accounting/Consumer.cs
++++ b/src/accounting/Consumer.cs
+@@ -88,0 +89,4 @@ internal class Consumer : BackgroundService
++            if (order.HasPromoCode)
++            {
++                Log.OrderPromoCodeReceived(_logger, order.OrderId, order.PromoCode);
++            }
+diff --git a/src/accounting/Log.cs b/src/accounting/Log.cs
+index 5202fa969..0d0752799 100644
+--- a/src/accounting/Log.cs
++++ b/src/accounting/Log.cs
+@@ -16,0 +17,6 @@ namespace Accounting
++        [LoggerMessage(
++            Level = LogLevel.Information,
++            EventName = "accounting.order.promo_code",
++            Message = "Order {orderId} was placed with promo code {promoCode}.")]
++        public static partial void OrderPromoCodeReceived(ILogger logger, string orderId, string promoCode);
++
+diff --git a/src/checkout/genproto/oteldemo/demo.pb.go b/src/checkout/genproto/oteldemo/demo.pb.go
+index 181cb2a0b..38c73b2fd 100644
+--- a/src/checkout/genproto/oteldemo/demo.pb.go
++++ b/src/checkout/genproto/oteldemo/demo.pb.go
+@@ -1334,0 +1335 @@ type OrderResult struct {
++	PromoCode          *string                `protobuf:"bytes,6,opt,name=promo_code,json=promoCode,proto3,oneof" json:"promo_code,omitempty"`
+@@ -1403,0 +1405,7 @@ func (x *OrderResult) GetItems() []*OrderItem {
++func (x *OrderResult) GetPromoCode() string {
++	if x != nil && x.PromoCode != nil {
++		return *x.PromoCode
++	}
++	return ""
++}
++
+@@ -1462,0 +1471 @@ type PlaceOrderRequest struct {
++	PromoCode     *string                `protobuf:"bytes,7,opt,name=promo_code,json=promoCode,proto3,oneof" json:"promo_code,omitempty"`
+@@ -1531,0 +1541,7 @@ func (x *PlaceOrderRequest) GetCreditCard() *CreditCardInfo {
++func (x *PlaceOrderRequest) GetPromoCode() string {
++	if x != nil && x.PromoCode != nil {
++		return *x.PromoCode
++	}
++	return ""
++}
++
+@@ -2303 +2319 @@ const file_demo_proto_rawDesc = "" +
+-	"\x04cost\x18\x02 \x01(\v2\x0f.oteldemo.MoneyR\x04cost\"\xf9\x01\n" +
++	"\x04cost\x18\x02 \x01(\v2\x0f.oteldemo.MoneyR\x04cost\"\xac\x02\n" +
+@@ -2309 +2325,4 @@ const file_demo_proto_rawDesc = "" +
+-	"\x05items\x18\x05 \x03(\v2\x13.oteldemo.OrderItemR\x05items\"a\n" +
++	"\x05items\x18\x05 \x03(\v2\x13.oteldemo.OrderItemR\x05items\x12\"\n" +
++	"\n" +
++	"promo_code\x18\x06 \x01(\tH\x00R\tpromoCode\x88\x01\x01B\r\n" +
++	"\v_promo_code\"a\n" +
+@@ -2312 +2331 @@ const file_demo_proto_rawDesc = "" +
+-	"\x05order\x18\x02 \x01(\v2\x15.oteldemo.OrderResultR\x05order\"\xcf\x01\n" +
++	"\x05order\x18\x02 \x01(\v2\x15.oteldemo.OrderResultR\x05order\"\x82\x02\n" +
+@@ -2319 +2338,4 @@ const file_demo_proto_rawDesc = "" +
+-	"creditCard\"A\n" +
++	"creditCard\x12\"\n" +
++	"\n" +
++	"promo_code\x18\a \x01(\tH\x00R\tpromoCode\x88\x01\x01B\r\n" +
++	"\v_promo_code\"A\n" +
+@@ -2527,0 +2550,2 @@ func file_demo_proto_init() {
++	file_demo_proto_msgTypes[25].OneofWrappers = []any{}
++	file_demo_proto_msgTypes[27].OneofWrappers = []any{}
+diff --git a/src/checkout/main.go b/src/checkout/main.go
+index 90e195992..484372a7e 100644
+--- a/src/checkout/main.go
++++ b/src/checkout/main.go
+@@ -389,0 +390,10 @@ func (cs *checkout) PlaceOrder(ctx context.Context, req *pb.PlaceOrderRequest) (
++	// promo_code is optional: left unset (absent on the wire) when no code was supplied.
++	if promoCode := req.GetPromoCode(); promoCode != "" {
++		orderResult.PromoCode = &promoCode
++		logger.LogAttrs(
++			ctx,
++			slog.LevelInfo, "promo code applied",
++			slog.String("demo.order.id", orderID.String()),
++			slog.String("demo.order.promo_code", promoCode),
++		)
++	}
+diff --git a/src/checkout/main_test.go b/src/checkout/main_test.go
+index 14e5ef1be..ec762c43a 100644
+--- a/src/checkout/main_test.go
++++ b/src/checkout/main_test.go
+@@ -18,0 +19 @@ import (
++	"google.golang.org/protobuf/proto"
+@@ -28,0 +30,28 @@ func (fn roundTripperFunc) RoundTrip(req *http.Request) (*http.Response, error)
++func TestOrderResultPromoCodeIsOptional(t *testing.T) {
++	// Orders without a promo code must not carry field 6 on the wire.
++	withoutPromo, err := proto.Marshal(&pb.OrderResult{OrderId: "order-1"})
++	if err != nil {
++		t.Fatalf("marshal without promo code: %v", err)
++	}
++	var decoded pb.OrderResult
++	if err := proto.Unmarshal(withoutPromo, &decoded); err != nil {
++		t.Fatalf("unmarshal without promo code: %v", err)
++	}
++	if decoded.PromoCode != nil {
++		t.Fatalf("PromoCode = %q, want unset", decoded.GetPromoCode())
++	}
++
++	// Orders with a promo code round-trip it.
++	code := "SUMMER10"
++	withPromo, err := proto.Marshal(&pb.OrderResult{OrderId: "order-2", PromoCode: &code})
++	if err != nil {
++		t.Fatalf("marshal with promo code: %v", err)
++	}
++	if err := proto.Unmarshal(withPromo, &decoded); err != nil {
++		t.Fatalf("unmarshal with promo code: %v", err)
++	}
++	if got := decoded.GetPromoCode(); got != code {
++		t.Fatalf("PromoCode = %q, want %q", got, code)
++	}
++}
++
+diff --git a/src/fraud-detection/src/main/kotlin/frauddetection/main.kt b/src/fraud-detection/src/main/kotlin/frauddetection/main.kt
+index 3d8e72fe5..2e89cbecb 100644
+--- a/src/fraud-detection/src/main/kotlin/frauddetection/main.kt
++++ b/src/fraud-detection/src/main/kotlin/frauddetection/main.kt
+@@ -71,0 +72,3 @@ fun main() {
++                    if (orders.hasPromoCode()) {
++                        logger.info("Order ${orders.orderId} was placed with promo code: ${orders.promoCode}")
++                    }
+diff --git a/src/frontend/protos/demo.ts b/src/frontend/protos/demo.ts
+index 2a80d07db..06a96076a 100644
+--- a/src/frontend/protos/demo.ts
++++ b/src/frontend/protos/demo.ts
+@@ -175,0 +176,2 @@ export interface OrderResult {
++  /** Optional promo code applied to the order. Unset when no promo code was used. */
++  promoCode?: string | undefined;
+@@ -188,0 +191 @@ export interface PlaceOrderRequest {
++  promoCode?: string | undefined;
+@@ -2453,0 +2457,3 @@ export const OrderResult: MessageFns<OrderResult> = {
++    if (message.promoCode !== undefined) {
++      writer.uint32(50).string(message.promoCode);
++    }
+@@ -2509,0 +2516,8 @@ export const OrderResult: MessageFns<OrderResult> = {
++          case 6: {
++            if (tag !== 50) {
++              break;
++            }
++
++            message.promoCode = reader.string();
++            continue;
++          }
+@@ -2546,0 +2561,5 @@ export const OrderResult: MessageFns<OrderResult> = {
++      promoCode: isSet(object.promoCode)
++        ? globalThis.String(object.promoCode)
++        : isSet(object.promo_code)
++        ? globalThis.String(object.promo_code)
++        : undefined,
+@@ -2566,0 +2586,3 @@ export const OrderResult: MessageFns<OrderResult> = {
++    if (message.promoCode !== undefined) {
++      obj.promoCode = message.promoCode;
++    }
+@@ -2583,0 +2606 @@ export const OrderResult: MessageFns<OrderResult> = {
++    message.promoCode = object.promoCode ?? undefined;
+@@ -2695,0 +2719,3 @@ export const PlaceOrderRequest: MessageFns<PlaceOrderRequest> = {
++    if (message.promoCode !== undefined) {
++      writer.uint32(58).string(message.promoCode);
++    }
+@@ -2751,0 +2778,8 @@ export const PlaceOrderRequest: MessageFns<PlaceOrderRequest> = {
++          case 7: {
++            if (tag !== 58) {
++              break;
++            }
++
++            message.promoCode = reader.string();
++            continue;
++          }
+@@ -2782,0 +2817,5 @@ export const PlaceOrderRequest: MessageFns<PlaceOrderRequest> = {
++      promoCode: isSet(object.promoCode)
++        ? globalThis.String(object.promoCode)
++        : isSet(object.promo_code)
++        ? globalThis.String(object.promo_code)
++        : undefined,
+@@ -2802,0 +2842,3 @@ export const PlaceOrderRequest: MessageFns<PlaceOrderRequest> = {
++    if (message.promoCode !== undefined) {
++      obj.promoCode = message.promoCode;
++    }
+@@ -2819,0 +2862 @@ export const PlaceOrderRequest: MessageFns<PlaceOrderRequest> = {
++    message.promoCode = object.promoCode ?? undefined;
+diff --git a/src/product-catalog/genproto/oteldemo/demo.pb.go b/src/product-catalog/genproto/oteldemo/demo.pb.go
+index 181cb2a0b..38c73b2fd 100644
+--- a/src/product-catalog/genproto/oteldemo/demo.pb.go
++++ b/src/product-catalog/genproto/oteldemo/demo.pb.go
+@@ -1334,0 +1335 @@ type OrderResult struct {
++	PromoCode          *string                `protobuf:"bytes,6,opt,name=promo_code,json=promoCode,proto3,oneof" json:"promo_code,omitempty"`
+@@ -1403,0 +1405,7 @@ func (x *OrderResult) GetItems() []*OrderItem {
++func (x *OrderResult) GetPromoCode() string {
++	if x != nil && x.PromoCode != nil {
++		return *x.PromoCode
++	}
++	return ""
++}
++
+@@ -1462,0 +1471 @@ type PlaceOrderRequest struct {
++	PromoCode     *string                `protobuf:"bytes,7,opt,name=promo_code,json=promoCode,proto3,oneof" json:"promo_code,omitempty"`
+@@ -1531,0 +1541,7 @@ func (x *PlaceOrderRequest) GetCreditCard() *CreditCardInfo {
++func (x *PlaceOrderRequest) GetPromoCode() string {
++	if x != nil && x.PromoCode != nil {
++		return *x.PromoCode
++	}
++	return ""
++}
++
+@@ -2303 +2319 @@ const file_demo_proto_rawDesc = "" +
+-	"\x04cost\x18\x02 \x01(\v2\x0f.oteldemo.MoneyR\x04cost\"\xf9\x01\n" +
++	"\x04cost\x18\x02 \x01(\v2\x0f.oteldemo.MoneyR\x04cost\"\xac\x02\n" +
+@@ -2309 +2325,4 @@ const file_demo_proto_rawDesc = "" +
+-	"\x05items\x18\x05 \x03(\v2\x13.oteldemo.OrderItemR\x05items\"a\n" +
++	"\x05items\x18\x05 \x03(\v2\x13.oteldemo.OrderItemR\x05items\x12\"\n" +
++	"\n" +
++	"promo_code\x18\x06 \x01(\tH\x00R\tpromoCode\x88\x01\x01B\r\n" +
++	"\v_promo_code\"a\n" +
+@@ -2312 +2331 @@ const file_demo_proto_rawDesc = "" +
+-	"\x05order\x18\x02 \x01(\v2\x15.oteldemo.OrderResultR\x05order\"\xcf\x01\n" +
++	"\x05order\x18\x02 \x01(\v2\x15.oteldemo.OrderResultR\x05order\"\x82\x02\n" +
+@@ -2319 +2338,4 @@ const file_demo_proto_rawDesc = "" +
+-	"creditCard\"A\n" +
++	"creditCard\x12\"\n" +
++	"\n" +
++	"promo_code\x18\a \x01(\tH\x00R\tpromoCode\x88\x01\x01B\r\n" +
++	"\v_promo_code\"A\n" +
+@@ -2527,0 +2550,2 @@ func file_demo_proto_init() {
++	file_demo_proto_msgTypes[25].OneofWrappers = []any{}
++	file_demo_proto_msgTypes[27].OneofWrappers = []any{}

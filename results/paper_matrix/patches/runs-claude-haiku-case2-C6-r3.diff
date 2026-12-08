@@ -1,0 +1,42 @@
+diff --git a/pb/demo.proto b/pb/demo.proto
+index aed0c2ce8..ecb670697 100644
+--- a/pb/demo.proto
++++ b/pb/demo.proto
+@@ -213,0 +214 @@ message OrderResult {
++    optional string promo_code = 6;
+@@ -234,0 +236 @@ message PlaceOrderRequest {
++    optional string promo_code = 7;
+diff --git a/src/accounting/Consumer.cs b/src/accounting/Consumer.cs
+index a8921874d..1fb33f16b 100644
+--- a/src/accounting/Consumer.cs
++++ b/src/accounting/Consumer.cs
+@@ -88,0 +89,4 @@ internal class Consumer : BackgroundService
++            if (order.HasPromoCode)
++            {
++                Log.OrderPromoCode(_logger, order.OrderId, order.PromoCode);
++            }
+diff --git a/src/accounting/Log.cs b/src/accounting/Log.cs
+index 5202fa969..e7ab4c55e 100644
+--- a/src/accounting/Log.cs
++++ b/src/accounting/Log.cs
+@@ -16,0 +17,6 @@ namespace Accounting
++        [LoggerMessage(
++            Level = LogLevel.Information,
++            EventName = "accounting.order.promo_code",
++            Message = "Order {orderId} has promo code {promoCode}.")]
++        public static partial void OrderPromoCode(ILogger logger, string orderId, string promoCode);
++
+diff --git a/src/checkout/main.go b/src/checkout/main.go
+index 90e195992..f21e6df14 100644
+--- a/src/checkout/main.go
++++ b/src/checkout/main.go
+@@ -388,0 +389 @@ func (cs *checkout) PlaceOrder(ctx context.Context, req *pb.PlaceOrderRequest) (
++		PromoCode:          req.PromoCode,
+diff --git a/src/fraud-detection/src/main/kotlin/frauddetection/main.kt b/src/fraud-detection/src/main/kotlin/frauddetection/main.kt
+index 3d8e72fe5..4cea60312 100644
+--- a/src/fraud-detection/src/main/kotlin/frauddetection/main.kt
++++ b/src/fraud-detection/src/main/kotlin/frauddetection/main.kt
+@@ -71,0 +72,3 @@ fun main() {
++                    if (orders.hasPromoCode()) {
++                        logger.info("Order ${orders.orderId} has promo code ${orders.promoCode}")
++                    }

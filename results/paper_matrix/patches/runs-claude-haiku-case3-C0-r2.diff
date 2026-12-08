@@ -1,0 +1,69 @@
+diff --git a/compose.yaml b/compose.yaml
+index bf2c484e7..a1b5d7eee 100644
+--- a/compose.yaml
++++ b/compose.yaml
+@@ -622,0 +623 @@ services:
++      - SHIPPING_ADDR
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 98594e78e..4651d26b4 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -7,0 +8 @@
++import json
+@@ -9,0 +11 @@ import random
++import urllib.request
+@@ -10,0 +13 @@ from concurrent import futures
++from decimal import Decimal
+@@ -128,0 +132,52 @@ def check_feature_flag(flag_name: str):
++# Platform rules for calling the shipping service (docs/runbooks/shipping-*.md)
++SHIPPING_CALLER_SERVICE = 'recommendation'
++SHIPPING_TIMEOUT_SECONDS = 5
++
++
++def _estimate_shipping_cost_usd(product_id, address):
++    """Estimate shipping cost in USD for a single product.
++
++    Returns None when the quote is unavailable (timeout, HTTP error, malformed
++    response, missing configuration). Never raises.
++    """
++    try:
++        shipping_addr = must_map_env('SHIPPING_ADDR')
++        payload = json.dumps({
++            'items': [{'product_id': product_id, 'quantity': 1}],
++            'address': address,
++        }).encode('utf-8')
++        request = urllib.request.Request(
++            f'{shipping_addr}/get-quote',
++            data=payload,
++            headers={
++                'Content-Type': 'application/json',
++                'X-Caller-Service': SHIPPING_CALLER_SERVICE,
++            },
++            method='POST',
++        )
++        with urllib.request.urlopen(request, timeout=SHIPPING_TIMEOUT_SECONDS) as response:
++            quote = json.loads(response.read())
++        money = quote['cost_usd']
++        return Decimal(money['units']) + Decimal(money['nanos']) / Decimal(10 ** 9)
++    except Exception as e:
++        logging.getLogger('main').warning(
++            f'shipping quote unavailable for product {product_id}: {e}')
++        return None
++
++
++def filter_affordable_shipping(product_ids, address, max_shipping_usd):
++    """Return the subset of product_ids whose estimated shipping cost is <= max_shipping_usd.
++
++    `address` uses the shipping service's snake_case schema:
++    street_address, city, state, country, zip_code.
++    Products with an unavailable quote are excluded from the result.
++    """
++    max_cost = Decimal(str(max_shipping_usd))
++    affordable = []
++    for product_id in product_ids:
++        cost = _estimate_shipping_cost_usd(product_id, address)
++        if cost is not None and cost <= max_cost:
++            affordable.append(product_id)
++    return affordable
++
++

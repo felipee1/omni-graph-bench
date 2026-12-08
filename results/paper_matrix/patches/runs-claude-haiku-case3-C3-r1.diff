@@ -1,0 +1,75 @@
+diff --git a/compose.yaml b/compose.yaml
+index bf2c484e7..a1b5d7eee 100644
+--- a/compose.yaml
++++ b/compose.yaml
+@@ -622,0 +623 @@ services:
++      - SHIPPING_ADDR
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 98594e78e..d1391992a 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -7,0 +8 @@
++import json
+@@ -9,0 +11 @@ import random
++import urllib.request
+@@ -10,0 +13 @@ from concurrent import futures
++from decimal import Decimal
+@@ -41,0 +45,5 @@ first_run = True
++# Shipping quotes are fetched over HTTP (the shipping service exposes JSON
++# endpoints, not gRPC). Keep the timeout short so a slow quote cannot stall the
++# recommendation response.
++SHIPPING_QUOTE_TIMEOUT_SECS = 2.0
++
+@@ -128,0 +137,52 @@ def check_feature_flag(flag_name: str):
++def get_shipping_quote_usd(shipping_addr: str, product_id: str, address: dict) -> Decimal:
++    """Return the USD shipping quote for a single-unit order of product_id.
++
++    `address` uses the snake_case field names of the shipping HTTP API:
++    street_address, city, state, country, zip_code.
++    """
++    payload = json.dumps({
++        'items': [{'product_id': product_id, 'quantity': 1}],
++        'address': address,
++    }).encode('utf-8')
++    req = urllib.request.Request(
++        f'{shipping_addr}/get-quote',
++        data=payload,
++        headers={'Content-Type': 'application/json'},
++        method='POST',
++    )
++    with urllib.request.urlopen(req, timeout=SHIPPING_QUOTE_TIMEOUT_SECS) as resp:
++        body = json.loads(resp.read().decode('utf-8'))
++
++    cost = body.get('cost_usd')
++    if not cost:
++        raise ValueError('shipping quote response missing cost_usd')
++    return Decimal(cost['units']) + Decimal(cost['nanos']) / Decimal(10 ** 9)
++
++
++def filter_affordable_shipping(product_ids, address: dict, max_shipping_usd):
++    """Return the product IDs whose estimated shipping cost is <= max_shipping_usd.
++
++    One quote is requested per product (quantity 1). Products whose quote fails
++    or times out are excluded, since their cost cannot be confirmed as affordable.
++    """
++    with tracer.start_as_current_span("filter_affordable_shipping") as span:
++        # Resolve config outside the per-product loop so a missing SHIPPING_ADDR
++        # fails loudly instead of being swallowed as a per-product error.
++        shipping_addr = must_map_env('SHIPPING_ADDR')
++        max_cost = Decimal(str(max_shipping_usd))
++
++        affordable = []
++        for product_id in product_ids:
++            try:
++                cost = get_shipping_quote_usd(shipping_addr, product_id, address)
++            except Exception as e:
++                logger.warning(f"filter_affordable_shipping: quote failed for product {product_id}: {e}")
++                continue
++            if cost <= max_cost:
++                affordable.append(product_id)
++
++        span.set_attribute("demo.shipping.quoted.count", len(product_ids))
++        span.set_attribute("demo.shipping.affordable.count", len(affordable))
++        return affordable
++
++

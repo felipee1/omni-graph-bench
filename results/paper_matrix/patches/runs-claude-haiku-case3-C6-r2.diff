@@ -1,0 +1,63 @@
+diff --git a/compose.yaml b/compose.yaml
+index bf2c484e7..a1b5d7eee 100644
+--- a/compose.yaml
++++ b/compose.yaml
+@@ -622,0 +623 @@ services:
++      - SHIPPING_ADDR
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 98594e78e..c03524fb7 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -7,0 +8 @@
++import json
+@@ -9,0 +11,2 @@ import random
++import urllib.error
++import urllib.request
+@@ -115,0 +119,47 @@ def get_product_list(request_product_ids):
++SHIPPING_QUOTE_TIMEOUT_SECONDS = 5
++
++
++def filter_affordable_shipping(product_ids, address, max_shipping_usd):
++    """Return the product IDs whose estimated shipping cost is at or below max_shipping_usd.
++
++    Quotes each product as a single-unit cart through the shipping service's
++    POST /get-quote endpoint. The shipping service serves HTTP only (ADR-001 lists it
++    as an exception to gRPC), so this uses HTTP rather than the GetQuote gRPC stub.
++
++    `address` uses the camelCase keys streetAddress, city, state, country, zipCode.
++    Products whose quote fails or cannot be parsed are excluded (fail closed).
++    """
++    shipping_addr = must_map_env('SHIPPING_ADDR')
++    url = f"{shipping_addr}/get-quote"
++    shipping_address = {
++        "street_address": address["streetAddress"],
++        "city": address["city"],
++        "state": address["state"],
++        "country": address["country"],
++        "zip_code": address["zipCode"],
++    }
++
++    affordable = []
++    for product_id in product_ids:
++        body = json.dumps({
++            "items": [{"product_id": product_id, "quantity": 1}],
++            "address": shipping_address,
++        }).encode("utf-8")
++        request = urllib.request.Request(
++            url, data=body, headers={"Content-Type": "application/json"}, method="POST"
++        )
++        try:
++            with urllib.request.urlopen(request, timeout=SHIPPING_QUOTE_TIMEOUT_SECONDS) as response:
++                quote = json.loads(response.read().decode("utf-8"))
++            cost = quote["cost_usd"]
++            shipping_usd = cost["units"] + cost["nanos"] / 1e9
++        except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError) as e:
++            logger.warning(f"filter_affordable_shipping: quote failed for product {product_id}: {e}")
++            continue
++
++        if shipping_usd <= max_shipping_usd:
++            affordable.append(product_id)
++
++    return affordable
++
++

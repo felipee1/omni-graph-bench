@@ -1,0 +1,114 @@
+diff --git a/src/frontend/gateways/http/Shipping.gateway.ts b/src/frontend/gateways/http/Shipping.gateway.ts
+index fad32645a..bfe69fe44 100644
+--- a/src/frontend/gateways/http/Shipping.gateway.ts
++++ b/src/frontend/gateways/http/Shipping.gateway.ts
+@@ -55 +55 @@ const ShippingGateway = () => ({
+-    
++
+@@ -57,0 +58,28 @@ const ShippingGateway = () => ({
++
++  async shipOrder(itemList: CartItem[], address: Address): Promise<{ trackingId: string }> {
++    const requestBody = {
++      items: transformCartItems(itemList),
++      address: transformAddress(address),
++    };
++
++    const response = await fetch(`${SHIPPING_ADDR}/ship-order`, {
++      method: 'POST',
++      headers: {
++        'Content-Type': 'application/json',
++      },
++      body: JSON.stringify(requestBody),
++    });
++
++    if (!response.ok) {
++      const errorText = await response.text();
++      throw new Error(`HTTP error: ${response.status} ${response.statusText} - ${errorText}`);
++    }
++
++    const data = await response.json();
++
++    if (!data.tracking_id) {
++      throw new Error('ship order response missing tracking_id field');
++    }
++
++    return { trackingId: data.tracking_id };
++  },
+diff --git a/src/frontend/pages/api/shipping/ship.ts b/src/frontend/pages/api/shipping/ship.ts
+new file mode 100644
+index 000000000..fb24eb4c2
+--- /dev/null
++++ b/src/frontend/pages/api/shipping/ship.ts
+@@ -0,0 +1,72 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++
++import type { NextApiRequest, NextApiResponse } from 'next';
++import InstrumentationMiddleware from '../../../utils/telemetry/InstrumentationMiddleware';
++import ShippingGateway from '../../../gateways/http/Shipping.gateway';
++import { Address, CartItem } from '../../../protos/demo';
++
++type TResponse = { trackingId: string } | { error: string };
++
++const ADDRESS_FIELDS = ['streetAddress', 'city', 'state', 'country', 'zipCode'] as const;
++
++const isNonEmptyString = (value: unknown): value is string =>
++  typeof value === 'string' && value.trim().length > 0;
++
++// Returns an error message when the body is invalid, or null when it is valid.
++const validateShipRequest = (body: unknown): string | null => {
++  if (typeof body !== 'object' || body === null) {
++    return 'request body must be a JSON object';
++  }
++
++  const { items, address } = body as { items?: unknown; address?: unknown };
++
++  if (!Array.isArray(items) || items.length === 0) {
++    return 'items must be a non-empty array';
++  }
++  for (const [index, item] of items.entries()) {
++    if (typeof item !== 'object' || item === null) {
++      return `items[${index}] must be an object`;
++    }
++    const { productId, quantity } = item as { productId?: unknown; quantity?: unknown };
++    if (!isNonEmptyString(productId)) {
++      return `items[${index}].productId must be a non-empty string`;
++    }
++    if (!Number.isInteger(quantity) || (quantity as number) <= 0) {
++      return `items[${index}].quantity must be a positive integer`;
++    }
++  }
++
++  if (typeof address !== 'object' || address === null) {
++    return 'address must be an object';
++  }
++  for (const field of ADDRESS_FIELDS) {
++    if (!isNonEmptyString((address as Record<string, unknown>)[field])) {
++      return `address.${field} must be a non-empty string`;
++    }
++  }
++
++  return null;
++};
++
++const handler = async ({ method, body }: NextApiRequest, res: NextApiResponse<TResponse>) => {
++  switch (method) {
++    case 'POST': {
++      const validationError = validateShipRequest(body);
++      if (validationError) {
++        return res.status(400).json({ error: validationError });
++      }
++
++      const { items, address } = body as { items: CartItem[]; address: Address };
++      const { trackingId } = await ShippingGateway.shipOrder(items, address);
++
++      return res.status(200).json({ trackingId });
++    }
++
++    default: {
++      return res.status(405).json({ error: 'method not allowed' });
++    }
++  }
++};
++
++export default InstrumentationMiddleware(handler);

@@ -1,0 +1,115 @@
+diff --git a/src/frontend/gateways/http/Shipping.gateway.ts b/src/frontend/gateways/http/Shipping.gateway.ts
+index fad32645a..7db2fd7d6 100644
+--- a/src/frontend/gateways/http/Shipping.gateway.ts
++++ b/src/frontend/gateways/http/Shipping.gateway.ts
+@@ -7,0 +8,4 @@ const { SHIPPING_ADDR = '' } = process.env;
++export interface ShipOrderResult {
++  trackingId: string;
++}
++
+@@ -55 +59 @@ const ShippingGateway = () => ({
+-    
++
+@@ -57,0 +62,24 @@ const ShippingGateway = () => ({
++
++  async shipOrder(itemList: CartItem[], address: Address): Promise<ShipOrderResult> {
++    const requestBody = {
++      items: transformCartItems(itemList),
++      address: transformAddress(address),
++    };
++
++    const response = await fetch(`${SHIPPING_ADDR}/ship-order`, {
++      method: 'POST',
++      headers: {
++        'Content-Type': 'application/json',
++      },
++      body: JSON.stringify(requestBody),
++    });
++
++    if (!response.ok) {
++      const errorText = await response.text();
++      throw new Error(`HTTP error: ${response.status} ${response.statusText} - ${errorText}`);
++    }
++
++    const data = await response.json();
++
++    return { trackingId: data.tracking_id };
++  },
+diff --git a/src/frontend/pages/api/shipping/ship.ts b/src/frontend/pages/api/shipping/ship.ts
+new file mode 100644
+index 000000000..5a4193d58
+--- /dev/null
++++ b/src/frontend/pages/api/shipping/ship.ts
+@@ -0,0 +1,72 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++
++import type { NextApiRequest, NextApiResponse } from 'next';
++import InstrumentationMiddleware from '../../../utils/telemetry/InstrumentationMiddleware';
++import logger from '../../../utils/telemetry/logger';
++import ShippingGateway, { ShipOrderResult } from '../../../gateways/http/Shipping.gateway';
++import { Address, CartItem } from '../../../protos/demo';
++
++type TResponse = ShipOrderResult | { error: string };
++
++// The shipping service stores quantities as u32, so anything larger cannot be represented.
++const MAX_QUANTITY = 0xffffffff;
++
++const ADDRESS_FIELDS = ['streetAddress', 'city', 'state', 'country', 'zipCode'] as const;
++
++const isNonEmptyString = (value: unknown): value is string =>
++  typeof value === 'string' && value.trim().length > 0;
++
++const isValidItem = (item: unknown): item is CartItem => {
++  if (typeof item !== 'object' || item === null) return false;
++  const { productId, quantity } = item as Record<string, unknown>;
++  return (
++    isNonEmptyString(productId) &&
++    typeof quantity === 'number' &&
++    Number.isSafeInteger(quantity) &&
++    quantity > 0 &&
++    quantity <= MAX_QUANTITY
++  );
++};
++
++const isValidAddress = (address: unknown): address is Address => {
++  if (typeof address !== 'object' || address === null) return false;
++  const fields = address as Record<string, unknown>;
++  return ADDRESS_FIELDS.every((field) => isNonEmptyString(fields[field]));
++};
++
++const handler = async ({ method, body }: NextApiRequest, res: NextApiResponse<TResponse>) => {
++  switch (method) {
++    case 'POST': {
++      const { items, address } = (body ?? {}) as { items?: unknown; address?: unknown };
++
++      if (!Array.isArray(items) || items.length === 0 || !items.every(isValidItem)) {
++        return res.status(400).json({
++          error: 'items must be a non-empty array of { productId: string, quantity: positive integer }.',
++        });
++      }
++
++      if (!isValidAddress(address)) {
++        return res.status(400).json({
++          error: 'address must include non-empty streetAddress, city, state, country and zipCode.',
++        });
++      }
++
++      try {
++        const { trackingId } = await ShippingGateway.shipOrder(items, address);
++        logger.info({ 'demo.shipping.tracking_id': trackingId }, 'Shipment requested');
++        return res.status(200).json({ trackingId });
++      } catch (error) {
++        logger.error({ err: error }, 'Failed to request shipment');
++        return res.status(500).json({ error: 'Failed to request shipment.' });
++      }
++    }
++
++    default: {
++      res.setHeader('Allow', 'POST');
++      return res.status(405).json({ error: 'Method not allowed.' });
++    }
++  }
++};
++
++export default InstrumentationMiddleware(handler);

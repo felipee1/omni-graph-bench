@@ -1,0 +1,77 @@
+diff --git a/compose.yaml b/compose.yaml
+index bf2c484e7..a1b5d7eee 100644
+--- a/compose.yaml
++++ b/compose.yaml
+@@ -622,0 +623 @@ services:
++      - SHIPPING_ADDR
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 98594e78e..97bd47564 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -7,0 +8 @@
++import json
+@@ -9,0 +11 @@ import random
++import urllib.request
+@@ -10,0 +13 @@ from concurrent import futures
++from decimal import Decimal
+@@ -41,0 +45,7 @@ first_run = True
++# Timeout for every call to the shipping HTTP API (platform rule: <= 5s, see
++# docs/runbooks/shipping-client-timeouts.md).
++SHIPPING_TIMEOUT_SECONDS = 5
++# Sent as X-Caller-Service on every shipping call (platform rule, see
++# docs/runbooks/shipping-caller-header.md).
++CALLER_SERVICE_NAME = 'recommendation'
++
+@@ -115,0 +126,52 @@ def get_product_list(request_product_ids):
++def filter_affordable_shipping(product_ids, address, max_shipping_usd):
++    """Return the product IDs whose estimated shipping cost is at or below max_shipping_usd.
++
++    Calls the shipping service's HTTP /get-quote endpoint once per product, quoting a single
++    unit of that product to the given address. Products whose quote cannot be obtained
++    (timeout, HTTP error, malformed response) are treated as unavailable and left out.
++    The input order is preserved.
++
++    address: dict with snake_case keys street_address, city, state, country, zip_code.
++    max_shipping_usd: maximum acceptable shipping cost in USD.
++    """
++    shipping_addr = os.environ.get('SHIPPING_ADDR', '')
++    if not shipping_addr:
++        logger.warning("filter_affordable_shipping: SHIPPING_ADDR is not set; returning no products")
++        return []
++
++    max_cost = Decimal(str(max_shipping_usd))
++    url = f"{shipping_addr}/get-quote"
++    affordable = []
++    for product_id in product_ids:
++        cost = _estimate_shipping_usd(url, product_id, address)
++        if cost is not None and cost <= max_cost:
++            affordable.append(product_id)
++    return affordable
++
++
++def _estimate_shipping_usd(url, product_id, address):
++    """Quote shipping for one unit of product_id. Returns a Decimal in USD, or None if unavailable."""
++    body = json.dumps({
++        "items": [{"product_id": product_id, "quantity": 1}],
++        "address": address,
++    }).encode('utf-8')
++    request = urllib.request.Request(
++        url,
++        data=body,
++        method='POST',
++        headers={
++            'Content-Type': 'application/json',
++            'X-Caller-Service': CALLER_SERVICE_NAME,
++        },
++    )
++    try:
++        with urllib.request.urlopen(request, timeout=SHIPPING_TIMEOUT_SECONDS) as response:
++            data = json.loads(response.read().decode('utf-8'))
++        money = data['cost_usd']
++        return Decimal(money['units']) + Decimal(money['nanos']) / Decimal(10 ** 9)
++    except Exception as e:
++        # Degrade gracefully: the shipping service is an optional signal, never a crash.
++        logger.warning(f"filter_affordable_shipping: no shipping quote for product {product_id}: {e}")
++        return None
++
++

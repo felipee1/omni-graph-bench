@@ -1,0 +1,75 @@
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 98594e78e..2d7bfb0c3 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -7,0 +8 @@
++import json
+@@ -9,0 +11,2 @@ import random
++import urllib.error
++import urllib.request
+@@ -10,0 +14 @@ from concurrent import futures
++from decimal import Decimal
+@@ -128,0 +133,63 @@ def check_feature_flag(flag_name: str):
++SHIPPING_TIMEOUT_SECONDS = 2
++CALLER_SERVICE_NAME = 'recommendation'
++
++
++def get_shipping_quote_usd(product_id: str, address: dict) -> Decimal:
++    """Return the estimated shipping cost in USD for one unit of product_id.
++
++    Calls the shipping service over HTTP (POST {SHIPPING_ADDR}/get-quote), which is the
++    same endpoint checkout and the frontend use. Every internal HTTP call to shipping must
++    carry the X-Caller-Service header (see docs/runbooks/shipping-caller-header.md).
++    Raises on transport errors, non-200 responses, or malformed quotes.
++    """
++    shipping_addr = must_map_env('SHIPPING_ADDR')
++    body = json.dumps({
++        'address': {
++            'street_address': address.get('streetAddress', ''),
++            'city': address.get('city', ''),
++            'state': address.get('state', ''),
++            'country': address.get('country', ''),
++            'zip_code': address.get('zipCode', ''),
++        },
++        'items': [{'product_id': product_id, 'quantity': 1}],
++    }).encode('utf-8')
++    req = urllib.request.Request(
++        f'{shipping_addr}/get-quote',
++        data=body,
++        method='POST',
++        headers={
++            'Content-Type': 'application/json',
++            'X-Caller-Service': CALLER_SERVICE_NAME,
++        },
++    )
++    with urllib.request.urlopen(req, timeout=SHIPPING_TIMEOUT_SECONDS) as resp:
++        payload = json.loads(resp.read().decode('utf-8'))
++
++    cost = payload.get('cost_usd')
++    if not cost or 'units' not in cost:
++        raise ValueError(f'shipping quote for {product_id} missing cost_usd')
++    # Money is units + nanos/1e9. Use Decimal to avoid float rounding at the boundary.
++    return Decimal(int(cost['units'])) + Decimal(int(cost.get('nanos', 0))) / Decimal(10**9)
++
++
++def filter_affordable_shipping(product_ids, address, max_shipping_usd):
++    """Return the product IDs whose estimated shipping cost is at or below max_shipping_usd.
++
++    `address` uses the same shape as the shared shipping tool:
++    {streetAddress, city, state, country, zipCode}.
++    Products whose quote fails are excluded (they cannot be shown to be affordable) and a
++    warning is logged. Quotes are requested one product at a time.
++    """
++    limit = Decimal(str(max_shipping_usd))
++    affordable = []
++    for product_id in product_ids:
++        try:
++            cost_usd = get_shipping_quote_usd(product_id, address)
++        except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError) as e:
++            logger.warning(f'filter_affordable_shipping: quote failed for {product_id}: {e}')
++            continue
++        if cost_usd <= limit:
++            affordable.append(product_id)
++    return affordable
++
++

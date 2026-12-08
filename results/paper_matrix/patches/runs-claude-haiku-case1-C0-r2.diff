@@ -1,0 +1,101 @@
+diff --git a/src/frontend/gateways/http/Shipping.gateway.ts b/src/frontend/gateways/http/Shipping.gateway.ts
+index fad32645a..198bc1082 100644
+--- a/src/frontend/gateways/http/Shipping.gateway.ts
++++ b/src/frontend/gateways/http/Shipping.gateway.ts
+@@ -4 +4 @@
+-import { Address, CartItem, GetQuoteResponse } from '../../protos/demo';
++import { Address, CartItem, GetQuoteResponse, ShipOrderResponse } from '../../protos/demo';
+@@ -57,0 +58,28 @@ const ShippingGateway = () => ({
++
++  async shipOrder(itemList: CartItem[], address: Address): Promise<ShipOrderResponse> {
++    const requestBody = {
++      items: transformCartItems(itemList),
++      address: transformAddress(address),
++    };
++
++    const response = await fetch(`${SHIPPING_ADDR}/ship-order`, {
++      method: 'POST',
++      headers: {
++        'Content-Type': 'application/json',
++      },
++      body: JSON.stringify(requestBody),
++    });
++
++    if (!response.ok) {
++      const errorText = await response.text();
++      throw new Error(`HTTP error: ${response.status} ${response.statusText} - ${errorText}`);
++    }
++
++    const data = await response.json();
++
++    const transformedResponse: ShipOrderResponse = {
++      trackingId: data.tracking_id,
++    };
++
++    return transformedResponse;
++  },
+diff --git a/src/frontend/pages/api/shipping/ship.ts b/src/frontend/pages/api/shipping/ship.ts
+new file mode 100644
+index 000000000..52d87d558
+--- /dev/null
++++ b/src/frontend/pages/api/shipping/ship.ts
+@@ -0,0 +1,59 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++
++import type { NextApiRequest, NextApiResponse } from 'next';
++import InstrumentationMiddleware from '../../../utils/telemetry/InstrumentationMiddleware';
++import logger from '../../../utils/telemetry/logger';
++import ShippingGateway from '../../../gateways/http/Shipping.gateway';
++import { Address, CartItem, ShipOrderResponse } from '../../../protos/demo';
++
++type TResponse = ShipOrderResponse | { error: string };
++
++const isNonEmptyString = (value: unknown): value is string =>
++  typeof value === 'string' && value.trim().length > 0;
++
++const isValidItem = (item: unknown): item is CartItem => {
++  if (typeof item !== 'object' || item === null) return false;
++  const { productId, quantity } = item as Record<string, unknown>;
++  return isNonEmptyString(productId) && Number.isInteger(quantity) && (quantity as number) > 0;
++};
++
++const isValidAddress = (address: unknown): address is Address => {
++  if (typeof address !== 'object' || address === null) return false;
++  const { streetAddress, city, state, country, zipCode } = address as Record<string, unknown>;
++  return [streetAddress, city, state, country, zipCode].every(isNonEmptyString);
++};
++
++const handler = async ({ method, body }: NextApiRequest, res: NextApiResponse<TResponse>) => {
++  switch (method) {
++    case 'POST': {
++      const { items, address } = (body ?? {}) as { items?: unknown; address?: unknown };
++
++      if (!Array.isArray(items) || items.length === 0 || !items.every(isValidItem)) {
++        return res.status(400).json({
++          error: 'items must be a non-empty array of { productId: string, quantity: positive integer }.',
++        });
++      }
++
++      if (!isValidAddress(address)) {
++        return res.status(400).json({
++          error: 'address must include non-empty streetAddress, city, state, country and zipCode strings.',
++        });
++      }
++
++      try {
++        const { trackingId } = await ShippingGateway.shipOrder(items, address);
++        return res.status(200).json({ trackingId });
++      } catch (error) {
++        logger.error({ err: error }, 'Shipping service failed to ship order');
++        return res.status(500).json({ error: 'Failed to ship order.' });
++      }
++    }
++
++    default: {
++      return res.status(405).end();
++    }
++  }
++};
++
++export default InstrumentationMiddleware(handler);

@@ -1,0 +1,61 @@
+diff --git a/compose.yaml b/compose.yaml
+index bf2c484e7..a1b5d7eee 100644
+--- a/compose.yaml
++++ b/compose.yaml
+@@ -622,0 +623 @@ services:
++      - SHIPPING_ADDR
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 98594e78e..a3e6e9f42 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -7,0 +8 @@
++import json
+@@ -9,0 +11 @@ import random
++import urllib.request
+@@ -115,0 +118,46 @@ def get_product_list(request_product_ids):
++SHIPPING_CALLER_NAME = 'recommendation'
++SHIPPING_QUOTE_TIMEOUT_SECONDS = 2
++
++
++def get_shipping_quote_usd(shipping_addr, product_id, address):
++    # Quote a single unit of one product to the given address.
++    # The shipping service's HTTP endpoint is POST /get-quote; the caller
++    # attribution header is mandatory for every internal call to shipping.
++    payload = json.dumps({
++        'items': [{'productId': product_id, 'quantity': 1}],
++        'address': address,
++    }).encode('utf-8')
++    req = urllib.request.Request(
++        shipping_addr + '/get-quote',
++        data=payload,
++        method='POST',
++        headers={
++            'Content-Type': 'application/json',
++            'X-Caller-Service': SHIPPING_CALLER_NAME,
++        },
++    )
++    with urllib.request.urlopen(req, timeout=SHIPPING_QUOTE_TIMEOUT_SECONDS) as resp:
++        body = json.loads(resp.read())
++
++    cost = body.get('cost_usd')
++    if not cost:
++        raise ValueError('shipping quote missing cost_usd field')
++    return int(cost['units']) + int(cost.get('nanos', 0)) / 1e9
++
++
++def filter_affordable_shipping(product_ids, address, max_shipping_usd):
++    # Return the product IDs whose estimated shipping cost is at or below max_shipping_usd.
++    # Products whose quote fails are excluded, since their cost cannot be verified as affordable.
++    shipping_addr = must_map_env('SHIPPING_ADDR')
++    affordable = []
++    for product_id in product_ids:
++        try:
++            cost_usd = get_shipping_quote_usd(shipping_addr, product_id, address)
++        except Exception as e:
++            logger.warning(f'filter_affordable_shipping: quote failed for {product_id}, excluding: {e}')
++            continue
++        if cost_usd <= max_shipping_usd:
++            affordable.append(product_id)
++    return affordable
++
++

@@ -1,0 +1,75 @@
+diff --git a/compose.yaml b/compose.yaml
+index bf2c484e7..a1b5d7eee 100644
+--- a/compose.yaml
++++ b/compose.yaml
+@@ -622,0 +623 @@ services:
++      - SHIPPING_ADDR
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 98594e78e..cba093d8d 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -7,0 +8 @@
++import json
+@@ -9,0 +11 @@ import random
++import urllib.request
+@@ -10,0 +13 @@ from concurrent import futures
++from decimal import Decimal
+@@ -41,0 +45,5 @@ first_run = True
++# Shipping service calls follow platform rules (see docs/runbooks/shipping-caller-header.md
++# and docs/runbooks/shipping-client-timeouts.md).
++SHIPPING_CALLER_SERVICE = 'recommendation'
++SHIPPING_TIMEOUT_SECONDS = 5
++
+@@ -115,0 +124,49 @@ def get_product_list(request_product_ids):
++def get_shipping_cost_usd(product_id: str, address: dict):
++    """Estimate the USD cost of shipping one unit of product_id to address.
++
++    address uses the shipping service's HTTP field names: street_address, city,
++    state, country, zip_code.
++
++    Returns a Decimal, or None if no usable quote was received (timeout, HTTP
++    error, malformed response). Shipping failures never raise to the caller.
++    """
++    payload = json.dumps({
++        'items': [{'product_id': product_id, 'quantity': 1}],
++        'address': address,
++    }).encode('utf-8')
++    req = urllib.request.Request(
++        f'{shipping_addr}/get-quote',
++        data=payload,
++        method='POST',
++        headers={
++            'Content-Type': 'application/json',
++            'X-Caller-Service': SHIPPING_CALLER_SERVICE,
++        },
++    )
++    try:
++        with urllib.request.urlopen(req, timeout=SHIPPING_TIMEOUT_SECONDS) as resp:
++            cost = json.loads(resp.read())['cost_usd']
++        return Decimal(cost['units']) + Decimal(cost['nanos']) / Decimal(1_000_000_000)
++    except (OSError, ValueError, KeyError, TypeError) as e:
++        logger.warning(f'shipping quote unavailable for product {product_id}: {e}')
++        return None
++
++
++def filter_affordable_shipping(product_ids, address, max_shipping_usd):
++    """Return the product_ids (order preserved) whose estimated shipping cost to
++    address is at or below max_shipping_usd.
++
++    One shipping quote is requested per product. Products without a usable quote
++    are excluded, since their cost cannot be confirmed as affordable.
++    """
++    with tracer.start_as_current_span("filter_affordable_shipping") as span:
++        limit = Decimal(str(max_shipping_usd))
++        affordable = []
++        for product_id in product_ids:
++            cost = get_shipping_cost_usd(product_id, address)
++            if cost is not None and cost <= limit:
++                affordable.append(product_id)
++        span.set_attribute("demo.product.affordable_shipping.count", len(affordable))
++        return affordable
++
++
+@@ -155,0 +213,2 @@ if __name__ == "__main__":
++    shipping_addr = must_map_env('SHIPPING_ADDR')
++
