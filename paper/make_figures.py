@@ -228,8 +228,8 @@ def paired(rows: Sequence[dict[str, Any]], a: str, b: str, metric: str) -> tuple
 def box(ax: Axes, x: float, y: float, w: float, h: float, title: str, body: str, color: str, dashed: bool = False) -> None:
     ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.01,rounding_size=0.02", linewidth=0.9,
                                 edgecolor=color, facecolor=color + "22", linestyle="--" if dashed else "-"))
-    ax.text(x + w / 2, y + h - 0.06, title, ha="center", va="top", fontsize=6.6, fontweight="bold")
-    ax.text(x + w / 2, y + h - 0.24, body, ha="center", va="top", fontsize=5.8, linespacing=1.35)
+    ax.text(x + w / 2, y + h - 0.06, title, ha="center", va="top", fontsize=6.0, fontweight="bold")
+    ax.text(x + w / 2, y + h - 0.24, body, ha="center", va="top", fontsize=5.0, linespacing=1.35)
 
 
 def arrow(ax: Axes, start: tuple[float, float], end: tuple[float, float], dashed: bool = False) -> None:
@@ -249,7 +249,7 @@ def fig1() -> list[Path]:
               ("Graph store", "one SQLite file\nper environment\nAST-anchored\nclaims", OKABE["green"]),
               ("Retrieval", "BM25 + dense (RRF)\ncross-encoder\npersonalised\nPageRank", OKABE["purple"]),
               ("Warm daemon", "127.0.0.1 + token\nmodels kept\nloaded", OKABE["vermillion"])]
-    width, gap, top, height = 1.0, 0.2, 1.42, 1.15
+    width, gap, top, height = 1.08, 0.12, 1.42, 1.15
     for i, (title, body, color) in enumerate(stages):
         x = 0.05 + i * (width + gap)
         box(ax, x, top - height, width, height, title, body, color)
