@@ -1,0 +1,20 @@
+\begin{tabular}{lrrrrrr}
+\toprule
+Condition & Total tokens & Non-cached tokens & 1st-turn prompt & Turns & File@5 & Fn@5 \\
+\midrule
+C0 no tool & $37{,}939$ & $12{,}717$ & $8{,}538$ & $4.40$ & $1.00$ & $1.00$ \\
+C1 codebase-memory MCP & $102{,}329$ & $15{,}439$ & $17{,}444$ & $5.85$ & $1.00$ & $0.95$ \\
+C2 Graphify MCP & $62{,}189$ & $15{,}323$ & $12{,}238$ & $5.10$ & $1.00$ & $0.95$ \\
+C3 OmniGraph MCP & $58{,}475$ & $12{,}525$ & $14{,}112$ & $4.40$ & $1.00$ & $0.90$ \\
+C6 OmniGraph CLI skill & $46{,}832$ & $13{,}643$ & $8{,}904$ & $3.95$ & $0.95$ & $0.90$ \\
+\midrule
+C1 vs C0, total\_tokens & $+64{,}389$ [$+55{,}491$, $+74{,}953$] & $+169.7$\% & Holm $<0.0001$ &  &  &  \\
+C2 vs C0, total\_tokens & $+24{,}250$ [$+20{,}397$, $+28{,}388$] & $+63.9$\% & Holm $<0.0001$ &  &  &  \\
+C3 vs C0, total\_tokens & $+20{,}536$ [$+15{,}452$, $+25{,}433$] & $+54.1$\% & Holm $0.0001$ &  &  &  \\
+C6 vs C3, total\_tokens & $-11{,}643$ [$-14{,}768$, $-8{,}331$] & $-19.9$\% & Holm $<0.0001$ &  &  &  \\
+C6 vs C3, non\_cached\_tokens & $+1{,}118$ [$+36$, $+2{,}400$] & $+8.9$\% & Holm $0.2655$ &  &  &  \\
+C6 vs C0, total\_tokens & $+8{,}893$ [$+3{,}425$, $+14{,}392$] & $+23.4$\% & Holm $0.0249$ &  &  &  \\
+C6 vs C0, non\_cached\_tokens & $+926$ [$-332$, $+2{,}285$] & $+7.3$\% & Holm $0.2655$ &  &  &  \\
+\bottomrule
+\multicolumn{7}{p{\linewidth}}{\footnotesize Means over 20 SWE-bench Lite instances per condition (n = 100 runs, Claude Sonnet, one attempt per cell). Bottom: paired difference with bootstrap 95\% CI, relative change and Holm-adjusted Wilcoxon p; C1--C3 vs C0 is the preregistered family (total tokens shown), C6 vs C3 and C0 the addendum family.} \\
+\end{tabular}

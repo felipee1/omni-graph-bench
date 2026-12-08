@@ -1,0 +1,23 @@
+\begin{tabular}{lrrrrrrrr}
+\toprule
+System & File Acc@5 & Module Acc@10 & Func. Acc@10 & Func. MRR & Index s (med.) & Peak RAM MB (med.) & Peak RAM MB (max) & Query ms p50 / p95 \\
+\midrule
+OmniGraph search & $78.1$ & $69.6$ & $46.9$ & $0.275$ & $39.2$ & $586$ & $1{,}087$ & $852$ / $1{,}142$ \\
+OmniGraph brief & $72.8$ & $69.2$ & $47.3$ & $0.254$ & $39.2$ & $586$ & $1{,}087$ & $821$ / $1{,}026$ \\
+BM25 & $63.4$ & $50.0$ & $35.3$ & $0.241$ & $13.3$ & $418$ & $687$ & $487$ / $2{,}643$ \\
+Dense RAG & $68.3$ & $55.4$ & $37.1$ & $0.185$ & $31.6$ & $198$ & $266$ & $26$ / $44$ \\
+codebase-memory 0.12.1 & $42.0$ & $38.4$ & $19.6$ & $0.114$ & $14.9$ & $60$$^\dagger$ & $60$ & $245$ / $481$ \\
+Graphify 0.9.126 & $54.9$ & $43.3$ & $16.5$ & $0.075$ & $40.4$ & $1{,}911$ & $6{,}072$ & $1{,}114$ / $3{,}210$ \\
+\midrule
+OmniGraph search vs BM25 & $+14.7$ ($0.0002$) & $+19.6$ ($<0.0001$) & $+11.6$ ($0.0064$) &  &  &  &  &  \\
+OmniGraph search vs Dense RAG & $+9.8$ ($0.0222$) & $+14.3$ ($0.0001$) & $+9.8$ ($0.0222$) &  &  &  &  &  \\
+OmniGraph search vs codebase-memory 0.12.1 & $+36.2$ ($<0.0001$) & $+31.2$ ($<0.0001$) & $+27.2$ ($<0.0001$) &  &  &  &  &  \\
+OmniGraph search vs Graphify 0.9.126 & $+23.2$ ($<0.0001$) & $+26.3$ ($<0.0001$) & $+30.4$ ($<0.0001$) &  &  &  &  &  \\
+OmniGraph brief vs BM25 & $+9.4$ ($0.0222$) & $+19.2$ ($<0.0001$) & $+12.1$ ($0.0051$) &  &  &  &  &  \\
+OmniGraph brief vs Dense RAG & $+4.5$ ($0.2288$) & $+13.8$ ($0.0002$) & $+10.3$ ($0.0222$) &  &  &  &  &  \\
+OmniGraph brief vs codebase-memory 0.12.1 & $+30.8$ ($<0.0001$) & $+30.8$ ($<0.0001$) & $+27.7$ ($<0.0001$) &  &  &  &  &  \\
+OmniGraph brief vs Graphify 0.9.126 & $+17.9$ ($<0.0001$) & $+25.9$ ($<0.0001$) & $+30.8$ ($<0.0001$) &  &  &  &  &  \\
+\bottomrule
+\multicolumn{9}{p{\linewidth}}{\footnotesize Top: means over n = 224 confirmatory instances (LocAgent metrics, official gold). Bottom: paired difference in percentage points (Holm-adjusted exact McNemar p over the primary family of 24 tests). Peak RAM is per (repo, commit) group.} \\
+\multicolumn{9}{p{\linewidth}}{\footnotesize $^\dagger$ codebase-memory indexes in a short-lived child process the harness did not sample; direct measurement on 2 repos gives upper bounds of psf/requests 171, sympy/sympy 1,014 MB.} \\
+\end{tabular}

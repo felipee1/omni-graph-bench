@@ -1,0 +1,19 @@
+\begin{tabular}{lrrrrr}
+\toprule
+Tool (Study 3a) & Index s & Peak MB & Symbols & In services & Languages \\
+\midrule
+OmniGraph v1.3.1 (7b4946b) & $50.5$ & $652$ & $2{,}714$ & $2{,}637$ & 8 \\
+codebase-memory 0.12.1 & $7.5$ & $337$ & $4{,}129$ & $3{,}953$ & 12 \\
+Graphify 0.9.126 & $4.9$ & $577$ & $5{,}925$ & $3{,}776$ & 11 \\
+\midrule
+OmniGraph v1.3.1 cross-service links & grpc: 17 & http: 3 & kafka: 2 & total 22 & (v1.3: 5) \\
+\midrule
+Code-STALE system & TP/FN/FP/TN & Precision & Recall [95\% CI] & F1 & FIR [95\% CI] \\
+\midrule
+Static memory (CLAUDE.md) & 0/25/0/25 & n/a (no invalidations) & 0.00 [0.00, 0.13] & 0.00 & 0.00 [0.00, 0.13] \\
+File SHA-256 & 25/0/25/0 & 0.50 & 1.00 [0.87, 1.00] & 0.67 & 1.00 [0.87, 1.00] \\
+OmniGraph v1.4.0 AST anchor & 25/0/0/25 & 1.00 & 1.00 [0.87, 1.00] & 1.00 & 0.00 [0.00, 0.13] \\
+\bottomrule
+\multicolumn{6}{p{\linewidth}}{\footnotesize Top: Study 3a, opentelemetry-demo 3.1.0, one shared index per tool. Cross-service links are provider-to-consumer edges on OmniGraph contract nodes. codebase-memory and Graphify have no contract nodes, and the committed audit records no contract-level count for them, so none is reported here (results/polyglot/phase1\_audit.md).} \\
+\multicolumn{6}{p{\linewidth}}{\footnotesize Bottom: Study 4, 50 real Python commits (25 logic changes); FIR = false invalidation rate; Wilson 95\% intervals.} \\
+\end{tabular}
