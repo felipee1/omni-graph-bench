@@ -1,0 +1,240 @@
+diff --git a/compose.yaml b/compose.yaml
+index bf2c484e7..a1b5d7eee 100644
+--- a/compose.yaml
++++ b/compose.yaml
+@@ -622,0 +623 @@ services:
++      - SHIPPING_ADDR
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 98594e78e..911629786 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -7,0 +8 @@
++import json
+@@ -9,0 +11,2 @@ import random
++import urllib.error
++import urllib.request
+@@ -38,0 +42,3 @@ from metrics import (
++SHIPPING_REQUEST_TIMEOUT_SECONDS = 5.0
++DEFAULT_SHIPPING_ADDR = "http://shipping:50050"
++
+@@ -128,0 +135,61 @@ def check_feature_flag(flag_name: str):
++def _normalize_address(address):
++    if address is None or isinstance(address, dict):
++        return address
++    if hasattr(address, "street_address"):
++        return {
++            "street_address": address.street_address,
++            "city": address.city,
++            "state": address.state,
++            "country": address.country,
++            "zip_code": address.zip_code,
++        }
++    return address
++
++
++def filter_affordable_shipping(product_ids, address, max_shipping_usd):
++    """Estimate shipping cost per product and return IDs at or below max_shipping_usd."""
++    shipping_addr = os.environ.get("SHIPPING_ADDR", DEFAULT_SHIPPING_ADDR).rstrip("/")
++    caller_service = os.environ.get("OTEL_SERVICE_NAME", "recommendation")
++    url = f"{shipping_addr}/get-quote"
++    normalized_address = _normalize_address(address)
++    log = logging.getLogger("main")
++
++    affordable = []
++    for product_id in product_ids:
++        payload = json.dumps({
++            "items": [{"product_id": product_id, "quantity": 1}],
++            "address": normalized_address,
++        }).encode("utf-8")
++        req = urllib.request.Request(
++            url,
++            data=payload,
++            headers={
++                "Content-Type": "application/json",
++                "X-Caller-Service": caller_service,
++            },
++            method="POST",
++        )
++        try:
++            with urllib.request.urlopen(req, timeout=SHIPPING_REQUEST_TIMEOUT_SECONDS) as resp:
++                if resp.status != 200:
++                    log.warning("Shipping quote returned status %s for product %s", resp.status, product_id)
++                    continue
++                data = json.loads(resp.read().decode("utf-8"))
++        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
++            log.warning("Failed to get shipping quote for product %s: %s", product_id, exc)
++            continue
++
++        cost_usd = data.get("cost_usd")
++        if not isinstance(cost_usd, dict):
++            log.warning("Shipping quote missing cost_usd for product %s", product_id)
++            continue
++
++        units = cost_usd.get("units") or 0
++        nanos = cost_usd.get("nanos") or 0
++        shipping_cost = units + nanos / 1e9
++        if shipping_cost <= max_shipping_usd:
++            affordable.append(product_id)
++
++    return affordable
++
++
+diff --git a/src/recommendation/test_recommendation_server.py b/src/recommendation/test_recommendation_server.py
+new file mode 100644
+index 000000000..79d4b795c
+--- /dev/null
++++ b/src/recommendation/test_recommendation_server.py
+@@ -0,0 +1,153 @@
++import json
++import sys
++import threading
++import time
++import types
++import unittest
++from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++from pathlib import Path
++from unittest.mock import MagicMock, patch
++
++sys.path.insert(0, str(Path(__file__).resolve().parent))
++
++
++def _install_module_stubs():
++    stub_names = [
++        "grpc",
++        "opentelemetry",
++        "opentelemetry._logs",
++        "opentelemetry.exporter",
++        "opentelemetry.exporter.otlp",
++        "opentelemetry.exporter.otlp.proto",
++        "opentelemetry.exporter.otlp.proto.grpc",
++        "opentelemetry.exporter.otlp.proto.grpc._log_exporter",
++        "opentelemetry.sdk",
++        "opentelemetry.sdk._logs",
++        "opentelemetry.sdk._logs.export",
++        "opentelemetry.sdk.resources",
++        "openfeature",
++        "openfeature.contrib",
++        "openfeature.contrib.provider",
++        "openfeature.contrib.provider.flagd",
++        "openfeature.contrib.hook",
++        "openfeature.contrib.hook.opentelemetry",
++        "grpc_health",
++        "grpc_health.v1",
++        "demo_pb2",
++        "demo_pb2_grpc",
++        "metrics",
++    ]
++    for name in stub_names:
++        if name not in sys.modules:
++            sys.modules[name] = MagicMock()
++    # Ensure RecommendationServiceServicer is a plain class so subclassing works cleanly.
++    demo_pb2_grpc = sys.modules["demo_pb2_grpc"]
++    demo_pb2_grpc.RecommendationServiceServicer = type("RecommendationServiceServicer", (), {})
++
++
++_install_module_stubs()
++
++import recommendation_server  # noqa: E402
++
++
++class _MockShippingHandler(BaseHTTPRequestHandler):
++    recorded_requests = []
++    responses_by_product = {}
++    slow_products = set()
++
++    def do_POST(self):
++        length = int(self.headers.get("Content-Length", 0))
++        body = json.loads(self.rfile.read(length).decode("utf-8"))
++        self.__class__.recorded_requests.append({
++            "path": self.path,
++            "headers": {k.lower(): v for k, v in self.headers.items()},
++            "body": body,
++        })
++
++        product_id = body["items"][0]["product_id"]
++        if product_id in self.__class__.slow_products:
++            time.sleep(0.5)
++
++        status, payload = self.__class__.responses_by_product.get(
++            product_id,
++            (200, {"cost_usd": {"currency_code": "USD", "units": 5, "nanos": 0}}),
++        )
++        encoded = json.dumps(payload).encode("utf-8")
++        self.send_response(status)
++        self.send_header("Content-Type", "application/json")
++        self.send_header("Content-Length", str(len(encoded)))
++        self.end_headers()
++        self.wfile.write(encoded)
++
++    def log_message(self, format, *args):
++        pass
++
++
++class FilterAffordableShippingTests(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), _MockShippingHandler)
++        cls.port = cls.server.server_address[1]
++        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
++        cls.thread.start()
++
++    @classmethod
++    def tearDownClass(cls):
++        cls.server.shutdown()
++        cls.server.server_close()
++
++    def setUp(self):
++        _MockShippingHandler.recorded_requests = []
++        _MockShippingHandler.responses_by_product = {}
++        _MockShippingHandler.slow_products = set()
++
++    def test_filters_by_cost_and_sends_expected_request_and_header(self):
++        _MockShippingHandler.responses_by_product = {
++            "P1": (200, {"cost_usd": {"currency_code": "USD", "units": 4, "nanos": 990000000}}),
++            "P2": (200, {"cost_usd": {"currency_code": "USD", "units": 5, "nanos": 0}}),
++            "P3": (200, {"cost_usd": {"currency_code": "USD", "units": 5, "nanos": 10000000}}),
++        }
++        address = types.SimpleNamespace(
++            street_address="123 Main St",
++            city="Austin",
++            state="TX",
++            country="US",
++            zip_code="78701",
++        )
++
++        with patch.dict("os.environ", {
++            "SHIPPING_ADDR": f"http://127.0.0.1:{self.port}",
++            "OTEL_SERVICE_NAME": "recommendation",
++        }):
++            result = recommendation_server.filter_affordable_shipping(
++                ["P1", "P2", "P3"], address, max_shipping_usd=5.0
++            )
++
++        self.assertEqual(result, ["P1", "P2"])
++        self.assertEqual(len(_MockShippingHandler.recorded_requests), 3)
++        for req in _MockShippingHandler.recorded_requests:
++            self.assertEqual(req["path"], "/get-quote")
++            self.assertEqual(req["headers"].get("x-caller-service"), "recommendation")
++            self.assertEqual(req["body"]["address"]["country"], "US")
++
++    def test_timeout_and_errors_degrade_gracefully(self):
++        _MockShippingHandler.slow_products = {"SLOW"}
++        _MockShippingHandler.responses_by_product = {
++            "ERR": (500, {"error": "boom"}),
++            "OK": (200, {"cost_usd": {"currency_code": "USD", "units": 3, "nanos": 500000000}}),
++        }
++
++        self.assertLessEqual(recommendation_server.SHIPPING_REQUEST_TIMEOUT_SECONDS, 5.0)
++        with patch.object(recommendation_server, "SHIPPING_REQUEST_TIMEOUT_SECONDS", 0.1):
++            with patch.dict("os.environ", {"SHIPPING_ADDR": f"http://127.0.0.1:{self.port}"}):
++                result = recommendation_server.filter_affordable_shipping(
++                    ["SLOW", "ERR", "OK"],
++                    {"street_address": "1 Rue", "city": "Paris", "state": "", "country": "FR", "zip_code": "75001"},
++                    max_shipping_usd=5.0,
++                )
++
++        self.assertEqual(result, ["OK"])
++
++
++if __name__ == "__main__":
++    unittest.main()

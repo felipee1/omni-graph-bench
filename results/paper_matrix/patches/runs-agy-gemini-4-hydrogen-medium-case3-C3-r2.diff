@@ -1,0 +1,303 @@
+diff --git a/compose.yaml b/compose.yaml
+index bf2c484e7..a1b5d7eee 100644
+--- a/compose.yaml
++++ b/compose.yaml
+@@ -622,0 +623 @@ services:
++      - SHIPPING_ADDR
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 98594e78e..68ff0d552 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -7,0 +8 @@
++import json
+@@ -9,0 +11,2 @@ import random
++import urllib.error
++import urllib.request
+@@ -40,0 +44,4 @@ first_run = True
++SHIPPING_TIMEOUT_SECONDS = 5.0
++
++logger = logging.getLogger('main')
++tracer = trace.get_tracer(__name__)
+@@ -115,0 +123,83 @@ def get_product_list(request_product_ids):
++def _serialize_address(address):
++    if address is None:
++        return None
++    if isinstance(address, dict):
++        return address
++    return {
++        "street_address": getattr(address, "street_address", ""),
++        "city": getattr(address, "city", ""),
++        "state": getattr(address, "state", ""),
++        "country": getattr(address, "country", ""),
++        "zip_code": getattr(address, "zip_code", ""),
++    }
++
++
++def _get_shipping_url():
++    shipping_addr = os.environ.get("SHIPPING_ADDR", "http://shipping:50050").rstrip("/")
++    if not shipping_addr.startswith(("http://", "https://")):
++        shipping_addr = f"http://{shipping_addr}"
++    return f"{shipping_addr}/get-quote"
++
++
++def _estimate_product_shipping_usd(product_id, serialized_address, shipping_url, caller_service):
++    payload = json.dumps({
++        "items": [{"product_id": product_id, "quantity": 1}],
++        "address": serialized_address,
++    }).encode("utf-8")
++    req = urllib.request.Request(
++        shipping_url,
++        data=payload,
++        headers={
++            "Content-Type": "application/json",
++            "X-Caller-Service": caller_service,
++        },
++        method="POST",
++    )
++    try:
++        with urllib.request.urlopen(req, timeout=SHIPPING_TIMEOUT_SECONDS) as resp:
++            if resp.status != 200:
++                logger.warning(
++                    "Shipping quote request failed for product %s with status %s",
++                    product_id,
++                    resp.status,
++                )
++                return None
++            data = json.loads(resp.read().decode("utf-8"))
++    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError) as exc:
++        logger.warning("Shipping quote unavailable for product %s: %s", product_id, exc)
++        return None
++
++    cost_usd = data.get("cost_usd") if isinstance(data, dict) else None
++    if not isinstance(cost_usd, dict):
++        logger.warning("Shipping quote response missing cost_usd for product %s", product_id)
++        return None
++
++    try:
++        units = float(cost_usd.get("units", 0))
++        nanos = float(cost_usd.get("nanos", 0))
++    except (TypeError, ValueError) as exc:
++        logger.warning("Invalid shipping quote amount for product %s: %s", product_id, exc)
++        return None
++
++    return units + nanos / 1e9
++
++
++def filter_affordable_shipping(product_ids, address, max_shipping_usd):
++    """Estimate shipping cost per product via shipping service and keep those at or below max_shipping_usd."""
++    with tracer.start_as_current_span("filter_affordable_shipping") as span:
++        shipping_url = _get_shipping_url()
++        caller_service = os.environ.get("OTEL_SERVICE_NAME", "recommendation")
++        serialized_address = _serialize_address(address)
++        affordable = []
++
++        for product_id in product_ids:
++            cost_usd = _estimate_product_shipping_usd(
++                product_id, serialized_address, shipping_url, caller_service
++            )
++            if cost_usd is not None and cost_usd <= max_shipping_usd:
++                affordable.append(product_id)
++
++        span.set_attribute("demo.product.shipping_filtered.count", len(affordable))
++        return affordable
++
++
+diff --git a/src/recommendation/test_recommendation_server.py b/src/recommendation/test_recommendation_server.py
+new file mode 100644
+index 000000000..ac7aacd33
+--- /dev/null
++++ b/src/recommendation/test_recommendation_server.py
+@@ -0,0 +1,193 @@
++# Copyright The OpenTelemetry Authors
++# SPDX-License-Identifier: Apache-2.0
++
++import json
++import sys
++import types
++import urllib.error
++from pathlib import Path
++from unittest.mock import MagicMock, patch
++
++import pytest
++
++# Ensure src/recommendation is importable
++sys.path.insert(0, str(Path(__file__).resolve().parent))
++
++
++def _install_stub_modules():
++    """Install lightweight stubs for runtime-only deps if not installed."""
++    if "grpc" not in sys.modules:
++        grpc_mod = types.ModuleType("grpc")
++        sys.modules["grpc"] = grpc_mod
++
++    if "grpc_health.v1" not in sys.modules:
++        grpc_health = types.ModuleType("grpc_health")
++        grpc_health_v1 = types.ModuleType("grpc_health.v1")
++        health_pb2 = types.ModuleType("grpc_health.v1.health_pb2")
++        health_pb2_grpc = types.ModuleType("grpc_health.v1.health_pb2_grpc")
++        grpc_health_v1.health_pb2 = health_pb2
++        grpc_health_v1.health_pb2_grpc = health_pb2_grpc
++        sys.modules["grpc_health"] = grpc_health
++        sys.modules["grpc_health.v1"] = grpc_health_v1
++        sys.modules["grpc_health.v1.health_pb2"] = health_pb2
++        sys.modules["grpc_health.v1.health_pb2_grpc"] = health_pb2_grpc
++
++    if "opentelemetry" not in sys.modules:
++        class _DummySpan:
++            def __enter__(self):
++                return self
++
++            def __exit__(self, *args):
++                return False
++
++            def set_attribute(self, key, value):
++                pass
++
++        class _DummyTracer:
++            def start_as_current_span(self, name):
++                return _DummySpan()
++
++        trace_mod = types.ModuleType("opentelemetry.trace")
++        trace_mod.get_tracer = lambda name: _DummyTracer()
++        trace_mod.get_current_span = lambda: _DummySpan()
++        trace_mod.get_tracer_provider = lambda: types.SimpleNamespace(get_tracer=lambda name: _DummyTracer())
++
++        otel_mod = types.ModuleType("opentelemetry")
++        otel_mod.trace = trace_mod
++        otel_mod.metrics = types.ModuleType("opentelemetry.metrics")
++
++        sys.modules["opentelemetry"] = otel_mod
++        sys.modules["opentelemetry.trace"] = trace_mod
++        sys.modules["opentelemetry.metrics"] = otel_mod.metrics
++        for sub in (
++            "opentelemetry._logs",
++            "opentelemetry.exporter",
++            "opentelemetry.exporter.otlp",
++            "opentelemetry.exporter.otlp.proto",
++            "opentelemetry.exporter.otlp.proto.grpc",
++            "opentelemetry.exporter.otlp.proto.grpc._log_exporter",
++            "opentelemetry.sdk",
++            "opentelemetry.sdk._logs",
++            "opentelemetry.sdk._logs.export",
++            "opentelemetry.sdk.resources",
++        ):
++            mod = types.ModuleType(sub)
++            sys.modules[sub] = mod
++        sys.modules["opentelemetry._logs"].set_logger_provider = lambda *a, **kw: None
++        sys.modules["opentelemetry.exporter.otlp.proto.grpc._log_exporter"].OTLPLogExporter = MagicMock()
++        sys.modules["opentelemetry.sdk._logs"].LoggerProvider = MagicMock()
++        sys.modules["opentelemetry.sdk._logs"].LoggingHandler = MagicMock()
++        sys.modules["opentelemetry.sdk._logs.export"].BatchLogRecordProcessor = MagicMock()
++        sys.modules["opentelemetry.sdk.resources"].Resource = MagicMock()
++
++    if "openfeature" not in sys.modules:
++        of_mod = types.ModuleType("openfeature")
++        of_mod.api = MagicMock()
++        sys.modules["openfeature"] = of_mod
++        sys.modules["openfeature.contrib"] = types.ModuleType("openfeature.contrib")
++        sys.modules["openfeature.contrib.provider"] = types.ModuleType("openfeature.contrib.provider")
++        flagd_mod = types.ModuleType("openfeature.contrib.provider.flagd")
++        flagd_mod.FlagdProvider = MagicMock()
++        sys.modules["openfeature.contrib.provider.flagd"] = flagd_mod
++        sys.modules["openfeature.contrib.hook"] = types.ModuleType("openfeature.contrib.hook")
++        hook_mod = types.ModuleType("openfeature.contrib.hook.opentelemetry")
++        hook_mod.TracingHook = MagicMock()
++        sys.modules["openfeature.contrib.hook.opentelemetry"] = hook_mod
++
++    if "demo_pb2" not in sys.modules:
++        demo_pb2 = types.ModuleType("demo_pb2")
++        sys.modules["demo_pb2"] = demo_pb2
++    if "demo_pb2_grpc" not in sys.modules:
++        demo_pb2_grpc = types.ModuleType("demo_pb2_grpc")
++        demo_pb2_grpc.RecommendationServiceServicer = object
++        sys.modules["demo_pb2_grpc"] = demo_pb2_grpc
++    if "metrics" not in sys.modules:
++        metrics_mod = types.ModuleType("metrics")
++        metrics_mod.init_metrics = MagicMock()
++        sys.modules["metrics"] = metrics_mod
++
++
++_install_stub_modules()
++import recommendation_server  # noqa: E402
++
++
++def _make_response(units, nanos, status=200):
++    body = json.dumps({
++        "cost_usd": {
++            "currency_code": "USD",
++            "units": units,
++            "nanos": nanos,
++        }
++    }).encode("utf-8")
++    resp = MagicMock()
++    resp.status = status
++    resp.read.return_value = body
++    resp.__enter__.return_value = resp
++    resp.__exit__.return_value = False
++    return resp
++
++
++def test_filter_affordable_shipping_filters_by_cost_and_sends_conventions(monkeypatch):
++    monkeypatch.setenv("SHIPPING_ADDR", "http://shipping:50050")
++    monkeypatch.setenv("OTEL_SERVICE_NAME", "recommendation")
++
++    quotes = {
++        "P1": _make_response(5, 0),          # $5.00 <= $10.00 -> keep
++        "P2": _make_response(10, 0),         # $10.00 <= $10.00 -> keep (boundary)
++        "P3": _make_response(10, 500000000), # $10.50 > $10.00 -> drop
++    }
++    captured_requests = []
++
++    def fake_urlopen(req, timeout=None):
++        captured_requests.append((req, timeout))
++        payload = json.loads(req.data.decode("utf-8"))
++        pid = payload["items"][0]["product_id"]
++        return quotes[pid]
++
++    address = {"street_address": "1 Main St", "city": "Austin", "state": "TX", "country": "US", "zip_code": "78701"}
++    with patch("urllib.request.urlopen", side_effect=fake_urlopen):
++        result = recommendation_server.filter_affordable_shipping(["P1", "P2", "P3"], address, 10.0)
++
++    assert result == ["P1", "P2"]
++    assert len(captured_requests) == 3
++    for req, timeout in captured_requests:
++        assert req.full_url == "http://shipping:50050/get-quote"
++        assert req.get_method() == "POST"
++        assert req.get_header("X-caller-service") == "recommendation"
++        assert req.get_header("Content-type") == "application/json"
++        assert timeout is not None and timeout <= 5.0
++
++
++def test_filter_affordable_shipping_degrades_gracefully_on_timeout(monkeypatch):
++    monkeypatch.setenv("SHIPPING_ADDR", "http://shipping:50050")
++
++    def fake_urlopen(req, timeout=None):
++        payload = json.loads(req.data.decode("utf-8"))
++        pid = payload["items"][0]["product_id"]
++        if pid == "SLOW":
++            raise TimeoutError("timed out")
++        return _make_response(4, 0)
++
++    with patch("urllib.request.urlopen", side_effect=fake_urlopen):
++        result = recommendation_server.filter_affordable_shipping(["SLOW", "FAST"], {"country": "CA"}, 10.0)
++
++    assert result == ["FAST"]
++
++
++def test_filter_affordable_shipping_degrades_gracefully_on_http_error(monkeypatch):
++    monkeypatch.setenv("SHIPPING_ADDR", "shipping:50050")
++
++    def fake_urlopen(req, timeout=None):
++        payload = json.loads(req.data.decode("utf-8"))
++        pid = payload["items"][0]["product_id"]
++        if pid == "ERR":
++            raise urllib.error.URLError("connection refused")
++        return _make_response(3, 250000000)
++
++    addr_obj = types.SimpleNamespace(
++        street_address="2 Oak", city="NYC", state="NY", country="US", zip_code="10001"
++    )
++    with patch("urllib.request.urlopen", side_effect=fake_urlopen):
++        result = recommendation_server.filter_affordable_shipping(["ERR", "OK"], addr_obj, 5.0)
++
++    assert result == ["OK"]

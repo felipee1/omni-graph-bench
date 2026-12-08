@@ -1,0 +1,318 @@
+diff --git a/pb/demo.proto b/pb/demo.proto
+index aed0c2ce8..ecb670697 100644
+--- a/pb/demo.proto
++++ b/pb/demo.proto
+@@ -213,0 +214 @@ message OrderResult {
++    optional string promo_code = 6;
+@@ -234,0 +236 @@ message PlaceOrderRequest {
++    optional string promo_code = 7;
+diff --git a/src/accounting/Consumer.cs b/src/accounting/Consumer.cs
+index a8921874d..ca23f9bc4 100644
+--- a/src/accounting/Consumer.cs
++++ b/src/accounting/Consumer.cs
+@@ -88,0 +89,4 @@ internal class Consumer : BackgroundService
++            if (order.HasPromoCode && !string.IsNullOrEmpty(order.PromoCode))
++            {
++                Log.OrderPromoCodeReceived(_logger, order.OrderId, order.PromoCode);
++            }
+diff --git a/src/accounting/Log.cs b/src/accounting/Log.cs
+index 5202fa969..384c6f03c 100644
+--- a/src/accounting/Log.cs
++++ b/src/accounting/Log.cs
+@@ -16,0 +17,6 @@ namespace Accounting
++        [LoggerMessage(
++            Level = LogLevel.Information,
++            EventName = "accounting.order.promo_code",
++            Message = "Order {orderId} applied promo code: {promoCode}")]
++        public static partial void OrderPromoCodeReceived(ILogger logger, string orderId, string promoCode);
++
+diff --git a/src/checkout/genproto/oteldemo/demo.pb.go b/src/checkout/genproto/oteldemo/demo.pb.go
+index 181cb2a0b..262464ef3 100644
+--- a/src/checkout/genproto/oteldemo/demo.pb.go
++++ b/src/checkout/genproto/oteldemo/demo.pb.go
+@@ -1334,0 +1335 @@ type OrderResult struct {
++	PromoCode          *string                `protobuf:"bytes,6,opt,name=promo_code,json=promoCode,proto3,oneof" json:"promo_code,omitempty"`
+@@ -1403,0 +1405,7 @@ func (x *OrderResult) GetItems() []*OrderItem {
++func (x *OrderResult) GetPromoCode() string {
++	if x != nil && x.PromoCode != nil {
++		return *x.PromoCode
++	}
++	return ""
++}
++
+@@ -1462,0 +1471 @@ type PlaceOrderRequest struct {
++	PromoCode     *string                `protobuf:"bytes,7,opt,name=promo_code,json=promoCode,proto3,oneof" json:"promo_code,omitempty"`
+@@ -1531,0 +1541,7 @@ func (x *PlaceOrderRequest) GetCreditCard() *CreditCardInfo {
++func (x *PlaceOrderRequest) GetPromoCode() string {
++	if x != nil && x.PromoCode != nil {
++		return *x.PromoCode
++	}
++	return ""
++}
++
+@@ -2303 +2319 @@ const file_demo_proto_rawDesc = "" +
+-	"\x04cost\x18\x02 \x01(\v2\x0f.oteldemo.MoneyR\x04cost\"\xf9\x01\n" +
++	"\x04cost\x18\x02 \x01(\v2\x0f.oteldemo.MoneyR\x04cost\"\xac\x02\n" +
+@@ -2309 +2325,4 @@ const file_demo_proto_rawDesc = "" +
+-	"\x05items\x18\x05 \x03(\v2\x13.oteldemo.OrderItemR\x05items\"a\n" +
++	"\x05items\x18\x05 \x03(\v2\x13.oteldemo.OrderItemR\x05items\x12\"\n" +
++	"\n" +
++	"promo_code\x18\x06 \x01(\tH\x00R\tpromoCode\x88\x01\x01B\r\n" +
++	"\v_promo_code\"a\n" +
+@@ -2312 +2331 @@ const file_demo_proto_rawDesc = "" +
+-	"\x05order\x18\x02 \x01(\v2\x15.oteldemo.OrderResultR\x05order\"\xcf\x01\n" +
++	"\x05order\x18\x02 \x01(\v2\x15.oteldemo.OrderResultR\x05order\"\x82\x02\n" +
+@@ -2319 +2338,4 @@ const file_demo_proto_rawDesc = "" +
+-	"creditCard\"A\n" +
++	"creditCard\x12\"\n" +
++	"\n" +
++	"promo_code\x18\a \x01(\tH\x00R\tpromoCode\x88\x01\x01B\r\n" +
++	"\v_promo_code\"A\n" +
+@@ -2359 +2381,2 @@ const file_demo_proto_rawDesc = "" +
+-	"\x13ListRecommendations\x12$.oteldemo.ListRecommendationsRequest\x1a%.oteldemo.ListRecommendationsResponse\"\x002\xf1\x01\n" +
++	"\x13ListRecommendations\x12$.oteldemo.ListRecommendationsRequest\x1a%.oteldemo." +
++	"ListRecommendationsResponse\"\x002\xf1\x01\n" +
+@@ -2364 +2387,2 @@ const file_demo_proto_rawDesc = "" +
+-	"\x0eSearchProducts\x12\x1f.oteldemo.SearchProductsRequest\x1a .oteldemo.SearchProductsResponse\"\x002\x9e\x01\n" +
++	"\x0eSearchProducts\x12\x1f.oteldemo.SearchProductsRequest\x1a .oteldemo.SearchProd" +
++	"uctsResponse\"\x002\x9e\x01\n" +
+@@ -2367 +2391,2 @@ const file_demo_proto_rawDesc = "" +
+-	"\tShipOrder\x12\x1a.oteldemo.ShipOrderRequest\x1a\x1b.oteldemo.ShipOrderResponse\"\x002\xab\x01\n" +
++	"\tShipOrder\x12\x1a.oteldemo.ShipOrderRequest\x1a\x1b.oteldemo.ShipOrderResponse\"\x002" +
++	"\xab\x01\n" +
+@@ -2369 +2394,2 @@ const file_demo_proto_rawDesc = "" +
+-	"\x16GetSupportedCurrencies\x12\x0f.oteldemo.Empty\x1a(.oteldemo.GetSupportedCurrenciesResponse\"\x00\x12A\n" +
++	"\x16GetSupportedCurrencies\x12\x0f.oteldemo.Empty\x1a(.oteldemo.GetSupportedCurren" +
++	"ciesResponse\"\x00\x12A\n" +
+@@ -2374 +2400,2 @@ const file_demo_proto_rawDesc = "" +
+-	"\x15SendOrderConfirmation\x12&.oteldemo.SendOrderConfirmationRequest\x1a\x0f.oteldemo.Empty\"\x002\\\n" +
++	"\x15SendOrderConfirmation\x12&.oteldemo.SendOrderConfirmationRequest\x1a\x0f.oteld" +
++	"emo.Empty\"\x002\\\n" +
+@@ -2377 +2404,2 @@ const file_demo_proto_rawDesc = "" +
+-	"PlaceOrder\x12\x1b.oteldemo.PlaceOrderRequest\x1a\x1c.oteldemo.PlaceOrderResponse\"\x002B\n" +
++	"PlaceOrder\x12\x1b.oteldemo.PlaceOrderRequest\x1a\x1c.oteldemo.PlaceOrderResponse\"" +
++	"\x002B\n" +
+@@ -2383 +2411,2 @@ const file_demo_proto_rawDesc = "" +
+-	"CreateFlag\x12\x1b.oteldemo.CreateFlagRequest\x1a\x1c.oteldemo.CreateFlagResponse\"\x00\x12I\n" +
++	"CreateFlag\x12\x1b.oteldemo.CreateFlagRequest\x1a\x1c.oteldemo.CreateFlagResponse\"" +
++	"\x00\x12I\n" +
+@@ -2385,2 +2414,4 @@ const file_demo_proto_rawDesc = "" +
+-	"UpdateFlag\x12\x1b.oteldemo.UpdateFlagRequest\x1a\x1c.oteldemo.UpdateFlagResponse\"\x00\x12F\n" +
+-	"\tListFlags\x12\x1a.oteldemo.ListFlagsRequest\x1a\x1b.oteldemo.ListFlagsResponse\"\x00\x12I\n" +
++	"UpdateFlag\x12\x1b.oteldemo.UpdateFlagRequest\x1a\x1c.oteldemo.UpdateFlagResponse\"" +
++	"\x00\x12F\n" +
++	"\tListFlags\x12\x1a.oteldemo.ListFlagsRequest\x1a\x1b.oteldemo.ListFlagsResponse\"\x00\x12" +
++	"I\n" +
+@@ -2388 +2419,2 @@ const file_demo_proto_rawDesc = "" +
+-	"DeleteFlag\x12\x1b.oteldemo.DeleteFlagRequest\x1a\x1c.oteldemo.DeleteFlagResponse\"\x00B\x13Z\x11genproto/oteldemob\x06proto3"
++	"DeleteFlag\x12\x1b.oteldemo.DeleteFlagRequest\x1a\x1c.oteldemo.DeleteFlagResponse\"" +
++	"\x00B\x13Z\x11genproto/oteldemob\x06proto3"
+diff --git a/src/checkout/main.go b/src/checkout/main.go
+index 90e195992..4aaad62bb 100644
+--- a/src/checkout/main.go
++++ b/src/checkout/main.go
+@@ -389,0 +390,3 @@ func (cs *checkout) PlaceOrder(ctx context.Context, req *pb.PlaceOrderRequest) (
++	if promoCode := req.GetPromoCode(); promoCode != "" {
++		orderResult.PromoCode = &promoCode
++	}
+@@ -394 +397 @@ func (cs *checkout) PlaceOrder(ctx context.Context, req *pb.PlaceOrderRequest) (
+-	span.SetAttributes(
++	spanAttrs := []attribute.KeyValue{
+@@ -400,4 +403,2 @@ func (cs *checkout) PlaceOrder(ctx context.Context, req *pb.PlaceOrderRequest) (
+-	)
+-	logger.LogAttrs(
+-		ctx,
+-		slog.LevelInfo, "order placed",
++	}
++	logAttrs := []slog.Attr{
+@@ -409 +410,7 @@ func (cs *checkout) PlaceOrder(ctx context.Context, req *pb.PlaceOrderRequest) (
+-	)
++	}
++	if promoCode := orderResult.GetPromoCode(); promoCode != "" {
++		spanAttrs = append(spanAttrs, attribute.String("demo.order.promo_code", promoCode))
++		logAttrs = append(logAttrs, slog.String("demo.order.promo_code", promoCode))
++	}
++	span.SetAttributes(spanAttrs...)
++	logger.LogAttrs(ctx, slog.LevelInfo, "order placed", logAttrs...)
+diff --git a/src/fraud-detection/src/main/kotlin/frauddetection/main.kt b/src/fraud-detection/src/main/kotlin/frauddetection/main.kt
+index 3d8e72fe5..d9b127163 100644
+--- a/src/fraud-detection/src/main/kotlin/frauddetection/main.kt
++++ b/src/fraud-detection/src/main/kotlin/frauddetection/main.kt
+@@ -71 +71,5 @@ fun main() {
+-                    logger.info("Consumed record with orderId: ${orders.orderId}, and updated total count to: $newCount")
++                    if (orders.hasPromoCode() && orders.promoCode.isNotEmpty()) {
++                        logger.info("Consumed record with orderId: ${orders.orderId}, promoCode: ${orders.promoCode}, and updated total count to: $newCount")
++                    } else {
++                        logger.info("Consumed record with orderId: ${orders.orderId}, and updated total count to: $newCount")
++                    }
+diff --git a/src/frontend/protos/demo.ts b/src/frontend/protos/demo.ts
+index 2a80d07db..2793cfeda 100644
+--- a/src/frontend/protos/demo.ts
++++ b/src/frontend/protos/demo.ts
+@@ -175,0 +176 @@ export interface OrderResult {
++  promoCode?: string | undefined;
+@@ -188,0 +190 @@ export interface PlaceOrderRequest {
++  promoCode?: string | undefined;
+@@ -2245,0 +2248,5 @@ export const ChargeRequest: MessageFns<ChargeRequest> = {
++      promoCode: isSet(object.promoCode)
++        ? globalThis.String(object.promoCode)
++        : isSet(object.promo_code)
++        ? globalThis.String(object.promo_code)
++        : undefined,
+@@ -2256,0 +2264,3 @@ export const ChargeRequest: MessageFns<ChargeRequest> = {
++    if (message.promoCode !== undefined) {
++      obj.promoCode = message.promoCode;
++    }
+@@ -2270,0 +2281 @@ export const ChargeRequest: MessageFns<ChargeRequest> = {
++    message.promoCode = object.promoCode ?? undefined;
+@@ -2434 +2445,8 @@ function createBaseOrderResult(): OrderResult {
+-  return { orderId: "", shippingTrackingId: "", shippingCost: undefined, shippingAddress: undefined, items: [] };
++  return {
++    orderId: "",
++    shippingTrackingId: "",
++    shippingCost: undefined,
++    shippingAddress: undefined,
++    items: [],
++    promoCode: undefined,
++  };
+@@ -2453,0 +2472,3 @@ export const OrderResult: MessageFns<OrderResult> = {
++    if (message.promoCode !== undefined) {
++      writer.uint32(50).string(message.promoCode);
++    }
+@@ -2509,0 +2531,8 @@ export const OrderResult: MessageFns<OrderResult> = {
++          case 6: {
++            if (tag !== 50) {
++              break;
++            }
++
++            message.promoCode = reader.string();
++            continue;
++          }
+@@ -2546,0 +2576,5 @@ export const OrderResult: MessageFns<OrderResult> = {
++      promoCode: isSet(object.promoCode)
++        ? globalThis.String(object.promoCode)
++        : isSet(object.promo_code)
++        ? globalThis.String(object.promo_code)
++        : undefined,
+@@ -2566,0 +2601,3 @@ export const OrderResult: MessageFns<OrderResult> = {
++    if (message.promoCode !== undefined) {
++      obj.promoCode = message.promoCode;
++    }
+@@ -2583,0 +2621 @@ export const OrderResult: MessageFns<OrderResult> = {
++    message.promoCode = object.promoCode ?? undefined;
+@@ -2676 +2714,8 @@ function createBasePlaceOrderRequest(): PlaceOrderRequest {
+-  return { userId: "", userCurrency: "", address: undefined, email: "", creditCard: undefined };
++  return {
++    userId: "",
++    userCurrency: "",
++    address: undefined,
++    email: "",
++    creditCard: undefined,
++    promoCode: undefined,
++  };
+@@ -2695,0 +2741,3 @@ export const PlaceOrderRequest: MessageFns<PlaceOrderRequest> = {
++    if (message.promoCode !== undefined) {
++      writer.uint32(58).string(message.promoCode);
++    }
+@@ -2751,0 +2800,8 @@ export const PlaceOrderRequest: MessageFns<PlaceOrderRequest> = {
++          case 7: {
++            if (tag !== 58) {
++              break;
++            }
++
++            message.promoCode = reader.string();
++            continue;
++          }
+@@ -2782,0 +2839,5 @@ export const PlaceOrderRequest: MessageFns<PlaceOrderRequest> = {
++      promoCode: isSet(object.promoCode)
++        ? globalThis.String(object.promoCode)
++        : isSet(object.promo_code)
++        ? globalThis.String(object.promo_code)
++        : undefined,
+@@ -2802,0 +2864,3 @@ export const PlaceOrderRequest: MessageFns<PlaceOrderRequest> = {
++    if (message.promoCode !== undefined) {
++      obj.promoCode = message.promoCode;
++    }
+@@ -2819,0 +2884 @@ export const PlaceOrderRequest: MessageFns<PlaceOrderRequest> = {
++    message.promoCode = object.promoCode ?? undefined;
+diff --git a/src/product-catalog/genproto/oteldemo/demo.pb.go b/src/product-catalog/genproto/oteldemo/demo.pb.go
+index 181cb2a0b..262464ef3 100644
+--- a/src/product-catalog/genproto/oteldemo/demo.pb.go
++++ b/src/product-catalog/genproto/oteldemo/demo.pb.go
+@@ -1334,0 +1335 @@ type OrderResult struct {
++	PromoCode          *string                `protobuf:"bytes,6,opt,name=promo_code,json=promoCode,proto3,oneof" json:"promo_code,omitempty"`
+@@ -1403,0 +1405,7 @@ func (x *OrderResult) GetItems() []*OrderItem {
++func (x *OrderResult) GetPromoCode() string {
++	if x != nil && x.PromoCode != nil {
++		return *x.PromoCode
++	}
++	return ""
++}
++
+@@ -1462,0 +1471 @@ type PlaceOrderRequest struct {
++	PromoCode     *string                `protobuf:"bytes,7,opt,name=promo_code,json=promoCode,proto3,oneof" json:"promo_code,omitempty"`
+@@ -1531,0 +1541,7 @@ func (x *PlaceOrderRequest) GetCreditCard() *CreditCardInfo {
++func (x *PlaceOrderRequest) GetPromoCode() string {
++	if x != nil && x.PromoCode != nil {
++		return *x.PromoCode
++	}
++	return ""
++}
++
+@@ -2303 +2319 @@ const file_demo_proto_rawDesc = "" +
+-	"\x04cost\x18\x02 \x01(\v2\x0f.oteldemo.MoneyR\x04cost\"\xf9\x01\n" +
++	"\x04cost\x18\x02 \x01(\v2\x0f.oteldemo.MoneyR\x04cost\"\xac\x02\n" +
+@@ -2309 +2325,4 @@ const file_demo_proto_rawDesc = "" +
+-	"\x05items\x18\x05 \x03(\v2\x13.oteldemo.OrderItemR\x05items\"a\n" +
++	"\x05items\x18\x05 \x03(\v2\x13.oteldemo.OrderItemR\x05items\x12\"\n" +
++	"\n" +
++	"promo_code\x18\x06 \x01(\tH\x00R\tpromoCode\x88\x01\x01B\r\n" +
++	"\v_promo_code\"a\n" +
+@@ -2312 +2331 @@ const file_demo_proto_rawDesc = "" +
+-	"\x05order\x18\x02 \x01(\v2\x15.oteldemo.OrderResultR\x05order\"\xcf\x01\n" +
++	"\x05order\x18\x02 \x01(\v2\x15.oteldemo.OrderResultR\x05order\"\x82\x02\n" +
+@@ -2319 +2338,4 @@ const file_demo_proto_rawDesc = "" +
+-	"creditCard\"A\n" +
++	"creditCard\x12\"\n" +
++	"\n" +
++	"promo_code\x18\a \x01(\tH\x00R\tpromoCode\x88\x01\x01B\r\n" +
++	"\v_promo_code\"A\n" +
+@@ -2359 +2381,2 @@ const file_demo_proto_rawDesc = "" +
+-	"\x13ListRecommendations\x12$.oteldemo.ListRecommendationsRequest\x1a%.oteldemo.ListRecommendationsResponse\"\x002\xf1\x01\n" +
++	"\x13ListRecommendations\x12$.oteldemo.ListRecommendationsRequest\x1a%.oteldemo." +
++	"ListRecommendationsResponse\"\x002\xf1\x01\n" +
+@@ -2364 +2387,2 @@ const file_demo_proto_rawDesc = "" +
+-	"\x0eSearchProducts\x12\x1f.oteldemo.SearchProductsRequest\x1a .oteldemo.SearchProductsResponse\"\x002\x9e\x01\n" +
++	"\x0eSearchProducts\x12\x1f.oteldemo.SearchProductsRequest\x1a .oteldemo.SearchProd" +
++	"uctsResponse\"\x002\x9e\x01\n" +
+@@ -2367 +2391,2 @@ const file_demo_proto_rawDesc = "" +
+-	"\tShipOrder\x12\x1a.oteldemo.ShipOrderRequest\x1a\x1b.oteldemo.ShipOrderResponse\"\x002\xab\x01\n" +
++	"\tShipOrder\x12\x1a.oteldemo.ShipOrderRequest\x1a\x1b.oteldemo.ShipOrderResponse\"\x002" +
++	"\xab\x01\n" +
+@@ -2369 +2394,2 @@ const file_demo_proto_rawDesc = "" +
+-	"\x16GetSupportedCurrencies\x12\x0f.oteldemo.Empty\x1a(.oteldemo.GetSupportedCurrenciesResponse\"\x00\x12A\n" +
++	"\x16GetSupportedCurrencies\x12\x0f.oteldemo.Empty\x1a(.oteldemo.GetSupportedCurren" +
++	"ciesResponse\"\x00\x12A\n" +
+@@ -2374 +2400,2 @@ const file_demo_proto_rawDesc = "" +
+-	"\x15SendOrderConfirmation\x12&.oteldemo.SendOrderConfirmationRequest\x1a\x0f.oteldemo.Empty\"\x002\\\n" +
++	"\x15SendOrderConfirmation\x12&.oteldemo.SendOrderConfirmationRequest\x1a\x0f.oteld" +
++	"emo.Empty\"\x002\\\n" +
+@@ -2377 +2404,2 @@ const file_demo_proto_rawDesc = "" +
+-	"PlaceOrder\x12\x1b.oteldemo.PlaceOrderRequest\x1a\x1c.oteldemo.PlaceOrderResponse\"\x002B\n" +
++	"PlaceOrder\x12\x1b.oteldemo.PlaceOrderRequest\x1a\x1c.oteldemo.PlaceOrderResponse\"" +
++	"\x002B\n" +
+@@ -2383 +2411,2 @@ const file_demo_proto_rawDesc = "" +
+-	"CreateFlag\x12\x1b.oteldemo.CreateFlagRequest\x1a\x1c.oteldemo.CreateFlagResponse\"\x00\x12I\n" +
++	"CreateFlag\x12\x1b.oteldemo.CreateFlagRequest\x1a\x1c.oteldemo.CreateFlagResponse\"" +
++	"\x00\x12I\n" +
+@@ -2385,2 +2414,4 @@ const file_demo_proto_rawDesc = "" +
+-	"UpdateFlag\x12\x1b.oteldemo.UpdateFlagRequest\x1a\x1c.oteldemo.UpdateFlagResponse\"\x00\x12F\n" +
+-	"\tListFlags\x12\x1a.oteldemo.ListFlagsRequest\x1a\x1b.oteldemo.ListFlagsResponse\"\x00\x12I\n" +
++	"UpdateFlag\x12\x1b.oteldemo.UpdateFlagRequest\x1a\x1c.oteldemo.UpdateFlagResponse\"" +
++	"\x00\x12F\n" +
++	"\tListFlags\x12\x1a.oteldemo.ListFlagsRequest\x1a\x1b.oteldemo.ListFlagsResponse\"\x00\x12" +
++	"I\n" +
+@@ -2388 +2419,2 @@ const file_demo_proto_rawDesc = "" +
+-	"DeleteFlag\x12\x1b.oteldemo.DeleteFlagRequest\x1a\x1c.oteldemo.DeleteFlagResponse\"\x00B\x13Z\x11genproto/oteldemob\x06proto3"
++	"DeleteFlag\x12\x1b.oteldemo.DeleteFlagRequest\x1a\x1c.oteldemo.DeleteFlagResponse\"" +
++	"\x00B\x13Z\x11genproto/oteldemob\x06proto3"

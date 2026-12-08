@@ -1,0 +1,263 @@
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 98594e78e..89e136d6e 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -7,0 +8 @@
++import json
+@@ -9,0 +11,2 @@ import random
++import urllib.error
++import urllib.request
+@@ -41,0 +45,4 @@ first_run = True
++logger = logging.getLogger('main')
++
++SHIPPING_TIMEOUT_SECONDS = 5.0
++
+@@ -115,0 +123,68 @@ def get_product_list(request_product_ids):
++def _serialize_address(address):
++    if address is None or isinstance(address, dict):
++        return address
++    return {
++        "street_address": getattr(address, "street_address", ""),
++        "city": getattr(address, "city", ""),
++        "state": getattr(address, "state", ""),
++        "country": getattr(address, "country", ""),
++        "zip_code": getattr(address, "zip_code", ""),
++    }
++
++
++def _estimate_product_shipping_usd(product_id, serialized_address, quote_url, caller_service):
++    payload = json.dumps({
++        "items": [{"product_id": product_id, "quantity": 1}],
++        "address": serialized_address,
++    }).encode("utf-8")
++    req = urllib.request.Request(
++        quote_url,
++        data=payload,
++        headers={
++            "Content-Type": "application/json",
++            "X-Caller-Service": caller_service,
++        },
++        method="POST",
++    )
++    with urllib.request.urlopen(req, timeout=SHIPPING_TIMEOUT_SECONDS) as resp:
++        status = getattr(resp, "status", 200)
++        if status != 200:
++            return None
++        body = json.loads(resp.read().decode("utf-8"))
++
++    cost_usd = body.get("cost_usd")
++    if not isinstance(cost_usd, dict):
++        return None
++    units = cost_usd.get("units", 0)
++    nanos = cost_usd.get("nanos", 0)
++    return float(units) + float(nanos) / 1e9
++
++
++def filter_affordable_shipping(product_ids, address, max_shipping_usd):
++    """Return product IDs whose estimated shipping cost is at or below max_shipping_usd."""
++    if not product_ids:
++        return []
++
++    shipping_addr = os.environ.get("SHIPPING_ADDR", "http://shipping:50050").rstrip("/")
++    quote_url = f"{shipping_addr}/get-quote"
++    caller_service = os.environ.get("OTEL_SERVICE_NAME", "recommendation")
++    serialized_address = _serialize_address(address)
++
++    affordable = []
++    for product_id in product_ids:
++        try:
++            cost_usd = _estimate_product_shipping_usd(
++                product_id, serialized_address, quote_url, caller_service
++            )
++        except (urllib.error.URLError, TimeoutError, OSError, ValueError, TypeError) as exc:
++            logger.warning(
++                "Shipping quote unavailable for product %s: %s", product_id, exc
++            )
++            continue
++
++        if cost_usd is not None and cost_usd <= max_shipping_usd:
++            affordable.append(product_id)
++
++    return affordable
++
++
+diff --git a/src/recommendation/test_recommendation_server.py b/src/recommendation/test_recommendation_server.py
+new file mode 100644
+index 000000000..c310996dc
+--- /dev/null
++++ b/src/recommendation/test_recommendation_server.py
+@@ -0,0 +1,174 @@
++import io
++import json
++import sys
++import types
++import urllib.error
++from pathlib import Path
++from unittest.mock import patch
++
++import pytest
++
++RECOMMENDATION_DIR = Path(__file__).resolve().parent
++if str(RECOMMENDATION_DIR) not in sys.path:
++    sys.path.insert(0, str(RECOMMENDATION_DIR))
++
++
++def _install_stub_modules():
++    """Install lightweight stubs for runtime-only deps when absent in test env."""
++    stubs = {
++        "grpc": types.ModuleType("grpc"),
++        "grpc_health": types.ModuleType("grpc_health"),
++        "grpc_health.v1": types.ModuleType("grpc_health.v1"),
++        "grpc_health.v1.health_pb2": types.ModuleType("grpc_health.v1.health_pb2"),
++        "grpc_health.v1.health_pb2_grpc": types.ModuleType("grpc_health.v1.health_pb2_grpc"),
++        "opentelemetry": types.ModuleType("opentelemetry"),
++        "opentelemetry.trace": types.ModuleType("opentelemetry.trace"),
++        "opentelemetry.metrics": types.ModuleType("opentelemetry.metrics"),
++        "opentelemetry._logs": types.ModuleType("opentelemetry._logs"),
++        "opentelemetry.exporter": types.ModuleType("opentelemetry.exporter"),
++        "opentelemetry.exporter.otlp": types.ModuleType("opentelemetry.exporter.otlp"),
++        "opentelemetry.exporter.otlp.proto": types.ModuleType("opentelemetry.exporter.otlp.proto"),
++        "opentelemetry.exporter.otlp.proto.grpc": types.ModuleType("opentelemetry.exporter.otlp.proto.grpc"),
++        "opentelemetry.exporter.otlp.proto.grpc._log_exporter": types.ModuleType(
++            "opentelemetry.exporter.otlp.proto.grpc._log_exporter"
++        ),
++        "opentelemetry.sdk": types.ModuleType("opentelemetry.sdk"),
++        "opentelemetry.sdk._logs": types.ModuleType("opentelemetry.sdk._logs"),
++        "opentelemetry.sdk._logs.export": types.ModuleType("opentelemetry.sdk._logs.export"),
++        "opentelemetry.sdk.resources": types.ModuleType("opentelemetry.sdk.resources"),
++        "openfeature": types.ModuleType("openfeature"),
++        "openfeature.api": types.ModuleType("openfeature.api"),
++        "openfeature.contrib": types.ModuleType("openfeature.contrib"),
++        "openfeature.contrib.provider": types.ModuleType("openfeature.contrib.provider"),
++        "openfeature.contrib.provider.flagd": types.ModuleType("openfeature.contrib.provider.flagd"),
++        "openfeature.contrib.hook": types.ModuleType("openfeature.contrib.hook"),
++        "openfeature.contrib.hook.opentelemetry": types.ModuleType("openfeature.contrib.hook.opentelemetry"),
++        "demo_pb2": types.ModuleType("demo_pb2"),
++        "demo_pb2_grpc": types.ModuleType("demo_pb2_grpc"),
++    }
++    stubs["demo_pb2_grpc"].RecommendationServiceServicer = object
++    stubs["grpc"].__version__ = "1.0.0"
++    stubs["opentelemetry.trace"] = stubs["opentelemetry.trace"]
++    stubs["opentelemetry"].trace = stubs["opentelemetry.trace"]
++    stubs["opentelemetry"].metrics = stubs["opentelemetry.metrics"]
++    stubs["opentelemetry._logs"].set_logger_provider = lambda *a, **kw: None
++    stubs["opentelemetry.exporter.otlp.proto.grpc._log_exporter"].OTLPLogExporter = object
++    stubs["opentelemetry.sdk._logs"].LoggerProvider = object
++    stubs["opentelemetry.sdk._logs"].LoggingHandler = object
++    stubs["opentelemetry.sdk._logs.export"].BatchLogRecordProcessor = object
++    stubs["opentelemetry.sdk.resources"].Resource = object
++    stubs["openfeature"].api = stubs["openfeature.api"]
++    stubs["openfeature.contrib.provider.flagd"].FlagdProvider = object
++    stubs["openfeature.contrib.hook.opentelemetry"].TracingHook = object
++    stubs["grpc_health.v1"].health_pb2 = stubs["grpc_health.v1.health_pb2"]
++    stubs["grpc_health.v1"].health_pb2_grpc = stubs["grpc_health.v1.health_pb2_grpc"]
++
++    for name, mod in stubs.items():
++        if name not in sys.modules:
++            if name in ("demo_pb2", "demo_pb2_grpc"):
++                sys.modules[name] = mod
++                continue
++            try:
++                __import__(name)
++            except ImportError:
++                sys.modules[name] = mod
++
++
++_install_stub_modules()
++import recommendation_server  # noqa: E402
++
++
++class _FakeHTTPResponse:
++    def __init__(self, payload, status=200):
++        self._body = json.dumps(payload).encode("utf-8")
++        self.status = status
++
++    def read(self):
++        return self._body
++
++    def __enter__(self):
++        return self
++
++    def __exit__(self, exc_type, exc, tb):
++        return False
++
++
++def test_filter_affordable_shipping_filters_and_follows_conventions(monkeypatch):
++    monkeypatch.setenv("SHIPPING_ADDR", "http://shipping:50050")
++    monkeypatch.setenv("OTEL_SERVICE_NAME", "recommendation")
++
++    quotes_by_product = {
++        "P1": {"cost_usd": {"currency_code": "USD", "units": 5, "nanos": 0}},
++        "P2": {"cost_usd": {"currency_code": "USD", "units": 10, "nanos": 500000000}},
++        "P3": {"cost_usd": {"currency_code": "USD", "units": 12, "nanos": 0}},
++    }
++    captured_calls = []
++
++    def fake_urlopen(req, timeout=None):
++        body = json.loads(req.data.decode("utf-8"))
++        product_id = body["items"][0]["product_id"]
++        captured_calls.append(
++            {
++                "url": req.full_url,
++                "method": req.get_method(),
++                "headers": {k.lower(): v for k, v in req.header_items()},
++                "timeout": timeout,
++                "body": body,
++            }
++        )
++        return _FakeHTTPResponse(quotes_by_product[product_id])
++
++    address = {
++        "street_address": "1600 Amphitheatre Pkwy",
++        "city": "Mountain View",
++        "state": "CA",
++        "country": "USA",
++        "zip_code": "94043",
++    }
++
++    with patch("urllib.request.urlopen", side_effect=fake_urlopen):
++        result = recommendation_server.filter_affordable_shipping(
++            ["P1", "P2", "P3"], address, 10.50
++        )
++
++    assert result == ["P1", "P2"]
++    assert len(captured_calls) == 3
++    for call in captured_calls:
++        assert call["url"] == "http://shipping:50050/get-quote"
++        assert call["method"] == "POST"
++        assert call["headers"]["x-caller-service"] == "recommendation"
++        assert call["headers"]["content-type"] == "application/json"
++        assert call["timeout"] is not None
++        assert 0 < call["timeout"] <= 5.0
++        assert call["body"]["address"] == address
++        assert call["body"]["items"][0]["quantity"] == 1
++
++
++def test_filter_affordable_shipping_degrades_gracefully_on_timeout_and_errors(monkeypatch):
++    monkeypatch.setenv("SHIPPING_ADDR", "http://shipping:50050")
++
++    def fake_urlopen(req, timeout=None):
++        body = json.loads(req.data.decode("utf-8"))
++        product_id = body["items"][0]["product_id"]
++        if product_id == "TIMEOUT":
++            raise TimeoutError("timed out")
++        if product_id == "HTTP_ERR":
++            raise urllib.error.HTTPError(
++                req.full_url, 503, "Service Unavailable", {}, io.BytesIO(b"")
++            )
++        if product_id == "BAD_BODY":
++            return _FakeHTTPResponse({"cost_usd": None})
++        return _FakeHTTPResponse({"cost_usd": {"currency_code": "USD", "units": 3, "nanos": 990000000}})
++
++    with patch("urllib.request.urlopen", side_effect=fake_urlopen):
++        result = recommendation_server.filter_affordable_shipping(
++            ["TIMEOUT", "OK1", "HTTP_ERR", "BAD_BODY", "OK2"], None, 5.0
++        )
++
++    assert result == ["OK1", "OK2"]
++
++
++def test_filter_affordable_shipping_empty_list():
++    with patch("urllib.request.urlopen") as mock_urlopen:
++        assert recommendation_server.filter_affordable_shipping([], None, 10.0) == []
++        mock_urlopen.assert_not_called()

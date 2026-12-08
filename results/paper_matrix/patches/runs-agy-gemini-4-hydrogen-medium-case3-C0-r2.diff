@@ -1,0 +1,80 @@
+diff --git a/compose.yaml b/compose.yaml
+index bf2c484e7..a1b5d7eee 100644
+--- a/compose.yaml
++++ b/compose.yaml
+@@ -622,0 +623 @@ services:
++      - SHIPPING_ADDR
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 98594e78e..86520971a 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -7,0 +8 @@
++import json
+@@ -9,0 +11,2 @@ import random
++import urllib.error
++import urllib.request
+@@ -128,0 +132,64 @@ def check_feature_flag(flag_name: str):
++SHIPPING_REQUEST_TIMEOUT_SECS = 5
++
++
++def _serialize_address(address):
++    if address is None or isinstance(address, dict):
++        return address
++    return {
++        "street_address": getattr(address, "street_address", ""),
++        "city": getattr(address, "city", ""),
++        "state": getattr(address, "state", ""),
++        "country": getattr(address, "country", ""),
++        "zip_code": getattr(address, "zip_code", ""),
++    }
++
++
++def _estimate_shipping_cost_usd(product_id, address_payload, shipping_addr, caller_service):
++    url = f"{shipping_addr.rstrip('/')}/get-quote"
++    payload = json.dumps({
++        "items": [{"product_id": product_id, "quantity": 1}],
++        "address": address_payload,
++    }).encode("utf-8")
++    req = urllib.request.Request(
++        url,
++        data=payload,
++        headers={
++            "Content-Type": "application/json",
++            "X-Caller-Service": caller_service,
++        },
++        method="POST",
++    )
++    try:
++        with urllib.request.urlopen(req, timeout=SHIPPING_REQUEST_TIMEOUT_SECS) as resp:
++            data = json.loads(resp.read().decode("utf-8"))
++    except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
++        logging.getLogger("main").warning(
++            "Shipping quote request failed for product %s: %s", product_id, exc
++        )
++        return None
++
++    cost = data.get("cost_usd") if isinstance(data, dict) else None
++    if not isinstance(cost, dict):
++        return None
++    try:
++        return float(cost.get("units", 0)) + float(cost.get("nanos", 0)) / 1e9
++    except (TypeError, ValueError):
++        return None
++
++
++def filter_affordable_shipping(product_ids, address, max_shipping_usd):
++    """Return product IDs whose estimated shipping cost is at or below max_shipping_usd."""
++    shipping_addr = os.environ.get("SHIPPING_ADDR", "http://shipping:50050")
++    caller_service = os.environ.get("OTEL_SERVICE_NAME", "recommendation")
++    address_payload = _serialize_address(address)
++
++    affordable = []
++    for product_id in product_ids:
++        cost_usd = _estimate_shipping_cost_usd(
++            product_id, address_payload, shipping_addr, caller_service
++        )
++        if cost_usd is not None and cost_usd <= max_shipping_usd:
++            affordable.append(product_id)
++    return affordable
++
++

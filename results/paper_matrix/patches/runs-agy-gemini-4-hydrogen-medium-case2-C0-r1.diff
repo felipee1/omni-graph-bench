@@ -1,0 +1,264 @@
+diff --git a/Microsoft/Windows/PowerShell/ModuleAnalysisCache b/Microsoft/Windows/PowerShell/ModuleAnalysisCache
+new file mode 100644
+index 000000000..25479a7a4
+Binary files /dev/null and b/Microsoft/Windows/PowerShell/ModuleAnalysisCache differ
+diff --git a/pb/demo.proto b/pb/demo.proto
+index aed0c2ce8..b88e8afc6 100644
+--- a/pb/demo.proto
++++ b/pb/demo.proto
+@@ -213,0 +214 @@ message OrderResult {
++    string   promo_code = 6;
+@@ -234,0 +236 @@ message PlaceOrderRequest {
++    string promo_code = 7;
+diff --git a/src/accounting/Consumer.cs b/src/accounting/Consumer.cs
+index a8921874d..d9e5e3605 100644
+--- a/src/accounting/Consumer.cs
++++ b/src/accounting/Consumer.cs
+@@ -88,0 +89,4 @@ internal class Consumer : BackgroundService
++            if (!string.IsNullOrEmpty(order.PromoCode))
++            {
++                Log.PromoCodeReceived(_logger, order.OrderId, order.PromoCode);
++            }
+diff --git a/src/accounting/Log.cs b/src/accounting/Log.cs
+index 5202fa969..fc4775ba2 100644
+--- a/src/accounting/Log.cs
++++ b/src/accounting/Log.cs
+@@ -16,0 +17,6 @@ namespace Accounting
++        [LoggerMessage(
++            Level = LogLevel.Information,
++            EventName = "accounting.order.promo_code",
++            Message = "Order {orderId} used promo code: {promoCode}")]
++        public static partial void PromoCodeReceived(ILogger logger, string orderId, string promoCode);
++
+diff --git a/src/checkout/genproto/oteldemo/demo.pb.go b/src/checkout/genproto/oteldemo/demo.pb.go
+index 181cb2a0b..fa4d024c1 100644
+--- a/src/checkout/genproto/oteldemo/demo.pb.go
++++ b/src/checkout/genproto/oteldemo/demo.pb.go
+@@ -1334,0 +1335 @@ type OrderResult struct {
++	PromoCode          string                 `protobuf:"bytes,6,opt,name=promo_code,json=promoCode,proto3" json:"promo_code,omitempty"`
+@@ -1403,0 +1405,7 @@ func (x *OrderResult) GetItems() []*OrderItem {
++func (x *OrderResult) GetPromoCode() string {
++	if x != nil {
++		return x.PromoCode
++	}
++	return ""
++}
++
+@@ -1462,0 +1471 @@ type PlaceOrderRequest struct {
++	PromoCode     string                 `protobuf:"bytes,7,opt,name=promo_code,json=promoCode,proto3" json:"promo_code,omitempty"`
+@@ -1531,0 +1541,7 @@ func (x *PlaceOrderRequest) GetCreditCard() *CreditCardInfo {
++func (x *PlaceOrderRequest) GetPromoCode() string {
++	if x != nil {
++		return x.PromoCode
++	}
++	return ""
++}
++
+@@ -2303 +2319 @@ const file_demo_proto_rawDesc = "" +
+-	"\x04cost\x18\x02 \x01(\v2\x0f.oteldemo.MoneyR\x04cost\"\xf9\x01\n" +
++	"\x04cost\x18\x02 \x01(\v2\x0f.oteldemo.MoneyR\x04cost\"\x98\x02\n" +
+@@ -2309 +2325,3 @@ const file_demo_proto_rawDesc = "" +
+-	"\x05items\x18\x05 \x03(\v2\x13.oteldemo.OrderItemR\x05items\"a\n" +
++	"\x05items\x18\x05 \x03(\v2\x13.oteldemo.OrderItemR\x05items\x12\x1d\n" +
++	"\n" +
++	"promo_code\x18\x06 \x01(\tR\tpromoCode\"a\n" +
+@@ -2312 +2330 @@ const file_demo_proto_rawDesc = "" +
+-	"\x05order\x18\x02 \x01(\v2\x15.oteldemo.OrderResultR\x05order\"\xcf\x01\n" +
++	"\x05order\x18\x02 \x01(\v2\x15.oteldemo.OrderResultR\x05order\"\xee\x01\n" +
+@@ -2319 +2337,3 @@ const file_demo_proto_rawDesc = "" +
+-	"creditCard\"A\n" +
++	"creditCard\x12\x1d\n" +
++	"\n" +
++	"promo_code\x18\a \x01(\tR\tpromoCode\"A\n" +
+@@ -2359 +2379,2 @@ const file_demo_proto_rawDesc = "" +
+-	"\x13ListRecommendations\x12$.oteldemo.ListRecommendationsRequest\x1a%.oteldemo.ListRecommendationsResponse\"\x002\xf1\x01\n" +
++	"\x13ListRecommendations\x12$.oteldemo.ListRecommendationsRequest\x1a%.oteldemo.ListRecomm" +
++	"endationsResponse\"\x002\xf1\x01\n" +
+@@ -2364 +2385,2 @@ const file_demo_proto_rawDesc = "" +
+-	"\x0eSearchProducts\x12\x1f.oteldemo.SearchProductsRequest\x1a .oteldemo.SearchProductsResponse\"\x002\x9e\x01\n" +
++	"\x0eSearchProducts\x12\x1f.oteldemo.SearchProductsRequest\x1a .oteldemo.SearchProductsRespon" +
++	"se\"\x002\x9e\x01\n" +
+@@ -2369 +2391,2 @@ const file_demo_proto_rawDesc = "" +
+-	"\x16GetSupportedCurrencies\x12\x0f.oteldemo.Empty\x1a(.oteldemo.GetSupportedCurrenciesResponse\"\x00\x12A\n" +
++	"\x16GetSupportedCurrencies\x12\x0f.oteldemo.Empty\x1a(.oteldemo.GetSupportedCurrenciesRespon" +
++	"se\"\x00\x12A\n" +
+@@ -2374 +2397,2 @@ const file_demo_proto_rawDesc = "" +
+-	"\x15SendOrderConfirmation\x12&.oteldemo.SendOrderConfirmationRequest\x1a\x0f.oteldemo.Empty\"\x002\\\n" +
++	"\x15SendOrderConfirmation\x12&.oteldemo.SendOrderConfirmationRequest\x1a\x0f.oteldemo.Empty\"" +
++	"\x002\\\n" +
+@@ -2388 +2412,2 @@ const file_demo_proto_rawDesc = "" +
+-	"DeleteFlag\x12\x1b.oteldemo.DeleteFlagRequest\x1a\x1c.oteldemo.DeleteFlagResponse\"\x00B\x13Z\x11genproto/oteldemob\x06proto3"
++	"DeleteFlag\x12\x1b.oteldemo.DeleteFlagRequest\x1a\x1c.oteldemo.DeleteFlagResponse\"\x00B\x13Z\x11genpr" +
++	"oto/oteldemob\x06proto3"
+diff --git a/src/checkout/main.go b/src/checkout/main.go
+index 90e195992..c118bc936 100644
+--- a/src/checkout/main.go
++++ b/src/checkout/main.go
+@@ -388,0 +389 @@ func (cs *checkout) PlaceOrder(ctx context.Context, req *pb.PlaceOrderRequest) (
++		PromoCode:          req.GetPromoCode(),
+@@ -410,0 +412,10 @@ func (cs *checkout) PlaceOrder(ctx context.Context, req *pb.PlaceOrderRequest) (
++	if promoCode := req.GetPromoCode(); promoCode != "" {
++		span.SetAttributes(attribute.String("demo.order.promo_code", promoCode))
++		logger.LogAttrs(
++			ctx,
++			slog.LevelInfo, "promo code applied",
++			slog.String("demo.order.id", orderID.String()),
++			slog.String("demo.order.promo_code", promoCode),
++		)
++	}
++
+diff --git a/src/fraud-detection/src/main/kotlin/frauddetection/main.kt b/src/fraud-detection/src/main/kotlin/frauddetection/main.kt
+index 3d8e72fe5..e404b74bc 100644
+--- a/src/fraud-detection/src/main/kotlin/frauddetection/main.kt
++++ b/src/fraud-detection/src/main/kotlin/frauddetection/main.kt
+@@ -71,0 +72,3 @@ fun main() {
++                    if (orders.promoCode.isNotEmpty()) {
++                        logger.info("Order ${orders.orderId} used promo code: ${orders.promoCode}")
++                    }
+diff --git a/src/fraud-detection/src/test/kotlin/frauddetection/PromoCodeTest.kt b/src/fraud-detection/src/test/kotlin/frauddetection/PromoCodeTest.kt
+new file mode 100644
+index 000000000..ee4b6ba64
+--- /dev/null
++++ b/src/fraud-detection/src/test/kotlin/frauddetection/PromoCodeTest.kt
+@@ -0,0 +1,35 @@
++/*
++ * Copyright The OpenTelemetry Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package frauddetection
++
++import oteldemo.Demo.OrderResult
++import kotlin.test.Test
++import kotlin.test.assertEquals
++
++class PromoCodeTest {
++    @Test
++    fun `OrderResult round-trips promoCode when present`() {
++        val original = OrderResult.newBuilder()
++            .setOrderId("order-123")
++            .setPromoCode("SAVE20")
++            .build()
++
++        val parsed = OrderResult.parseFrom(original.toByteArray())
++        assertEquals("order-123", parsed.orderId)
++        assertEquals("SAVE20", parsed.promoCode)
++    }
++
++    @Test
++    fun `OrderResult defaults promoCode to empty when absent`() {
++        val original = OrderResult.newBuilder()
++            .setOrderId("order-456")
++            .build()
++
++        val parsed = OrderResult.parseFrom(original.toByteArray())
++        assertEquals("order-456", parsed.orderId)
++        assertEquals("", parsed.promoCode)
++    }
++}
+diff --git a/src/frontend/components/Cart/CartDetail.tsx b/src/frontend/components/Cart/CartDetail.tsx
+index 4d777e495..b01a0caac 100644
+--- a/src/frontend/components/Cart/CartDetail.tsx
++++ b/src/frontend/components/Cart/CartDetail.tsx
+@@ -36,0 +37 @@ const CartDetail = () => {
++      promoCode,
+@@ -54,0 +56 @@ const CartDetail = () => {
++        promoCode,
+diff --git a/src/frontend/components/CheckoutForm/CheckoutForm.tsx b/src/frontend/components/CheckoutForm/CheckoutForm.tsx
+index 1c8e5c9eb..138bef4d4 100644
+--- a/src/frontend/components/CheckoutForm/CheckoutForm.tsx
++++ b/src/frontend/components/CheckoutForm/CheckoutForm.tsx
+@@ -23,0 +24 @@ export interface IFormData {
++  promoCode?: string;
+@@ -42,0 +44 @@ const CheckoutForm = ({ onSubmit }: IProps) => {
++      promoCode,
+@@ -55,0 +58 @@ const CheckoutForm = ({ onSubmit }: IProps) => {
++    promoCode: '',
+@@ -79,0 +83 @@ const CheckoutForm = ({ onSubmit }: IProps) => {
++          promoCode,
+@@ -191,0 +196,9 @@ const CheckoutForm = ({ onSubmit }: IProps) => {
++      <Input
++        label="Promo Code (Optional)"
++        type="text"
++        id="promo_code"
++        name="promoCode"
++        value={promoCode}
++        onChange={handleChange}
++      />
++
+diff --git a/src/frontend/protos/demo.ts b/src/frontend/protos/demo.ts
+index 2a80d07db..569886f98 100644
+--- a/src/frontend/protos/demo.ts
++++ b/src/frontend/protos/demo.ts
+@@ -175,0 +176 @@ export interface OrderResult {
++  promoCode: string;
+@@ -188,0 +190 @@ export interface PlaceOrderRequest {
++  promoCode?: string;
+@@ -2245,0 +2248,5 @@ export const ChargeRequest: MessageFns<ChargeRequest> = {
++      promoCode: isSet(object.promoCode)
++        ? globalThis.String(object.promoCode)
++        : isSet(object.promo_code)
++        ? globalThis.String(object.promo_code)
++        : "",
+@@ -2256,0 +2264,3 @@ export const ChargeRequest: MessageFns<ChargeRequest> = {
++    if (message.promoCode !== undefined && message.promoCode !== "") {
++      obj.promoCode = message.promoCode;
++    }
+@@ -2270,0 +2281 @@ export const ChargeRequest: MessageFns<ChargeRequest> = {
++    message.promoCode = object.promoCode ?? "";
+@@ -2434 +2445 @@ function createBaseOrderResult(): OrderResult {
+-  return { orderId: "", shippingTrackingId: "", shippingCost: undefined, shippingAddress: undefined, items: [] };
++  return { orderId: "", shippingTrackingId: "", shippingCost: undefined, shippingAddress: undefined, items: [], promoCode: "" };
+@@ -2453,0 +2465,3 @@ export const OrderResult: MessageFns<OrderResult> = {
++    if (message.promoCode !== "") {
++      writer.uint32(50).string(message.promoCode);
++    }
+@@ -2509,0 +2524,8 @@ export const OrderResult: MessageFns<OrderResult> = {
++          case 6: {
++            if (tag !== 50) {
++              break;
++            }
++
++            message.promoCode = reader.string();
++            continue;
++          }
+@@ -2546,0 +2569,5 @@ export const OrderResult: MessageFns<OrderResult> = {
++      promoCode: isSet(object.promoCode)
++        ? globalThis.String(object.promoCode)
++        : isSet(object.promo_code)
++        ? globalThis.String(object.promo_code)
++        : "",
+@@ -2566,0 +2594,3 @@ export const OrderResult: MessageFns<OrderResult> = {
++    if (message.promoCode !== "") {
++      obj.promoCode = message.promoCode;
++    }
+@@ -2583,0 +2614 @@ export const OrderResult: MessageFns<OrderResult> = {
++    message.promoCode = object.promoCode ?? "";
+@@ -2676 +2707 @@ function createBasePlaceOrderRequest(): PlaceOrderRequest {
+-  return { userId: "", userCurrency: "", address: undefined, email: "", creditCard: undefined };
++  return { userId: "", userCurrency: "", address: undefined, email: "", creditCard: undefined, promoCode: "" };
+@@ -2695,0 +2727,3 @@ export const PlaceOrderRequest: MessageFns<PlaceOrderRequest> = {
++    if (message.promoCode !== undefined && message.promoCode !== "") {
++      writer.uint32(58).string(message.promoCode);
++    }
+@@ -2751,0 +2786,8 @@ export const PlaceOrderRequest: MessageFns<PlaceOrderRequest> = {
++          case 7: {
++            if (tag !== 58) {
++              break;
++            }
++
++            message.promoCode = reader.string();
++            continue;
++          }
+@@ -2782,0 +2825,5 @@ export const PlaceOrderRequest: MessageFns<PlaceOrderRequest> = {
++      promoCode: isSet(object.promoCode)
++        ? globalThis.String(object.promoCode)
++        : isSet(object.promo_code)
++        ? globalThis.String(object.promo_code)
++        : "",
+@@ -2802,0 +2850,3 @@ export const PlaceOrderRequest: MessageFns<PlaceOrderRequest> = {
++    if (message.promoCode !== undefined && message.promoCode !== "") {
++      obj.promoCode = message.promoCode;
++    }
+@@ -2819,0 +2870 @@ export const PlaceOrderRequest: MessageFns<PlaceOrderRequest> = {
++    message.promoCode = object.promoCode ?? "";

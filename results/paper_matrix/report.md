@@ -1,0 +1,20 @@
+# Paper matrix report: `results/paper_matrix/runs.jsonl`
+
+27 graded runs, 0 infrastructure failures (not graded, retried on resume). Bootstrap pairs are (case, repeat); 10,000 resamples, seed 42. Total tokens = input + cache reads + output (+ cache writes for Claude); non-cached = input + output (+ cache writes for Claude).
+
+## agy / gemini-4-hydrogen-medium (reported model: gemini-4-hydrogen-medium; omni-graph 1.4.1)
+
+| cond | n | strict 5/5 | mean score | total tokens mean ± sd | median | non-cached mean | turns | omni CLI calls | MCP calls | skill triggered | wall s |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| C0 | 9 | 9/9 | 5.00 | 1,433,894 ± 1,382,889 | 665,945 | 123,027 | 34.3 | 0.0 | 0.0 | 0/9 | 149 |
+| C3 | 9 | 9/9 | 5.00 | 1,345,184 ± 1,268,733 | 864,523 | 124,914 | 26.6 | 0.0 | 8.9 | 0/9 | 149 |
+| C6 | 9 | 9/9 | 5.00 | 1,381,056 ± 1,063,505 | 1,009,732 | 116,237 | 26.1 | 11.9 | 0.0 | 9/9 | 135 |
+
+| comparison | metric | pairs | mean difference | 95% bootstrap CI |
+|---|---|---|---|---|
+| C6 - C0 | total_tokens | 9 | -52,837.44 | [-417,759.44, +266,344.00] |
+| C6 - C0 | non_cached_tokens | 9 | -6,790.67 | [-25,568.89, +10,187.22] |
+| C6 - C0 | score | 9 | +0.00 | [+0.00, +0.00] |
+| C6 - C3 | total_tokens | 9 | +35,872.67 | [-277,508.67, +315,681.78] |
+| C6 - C3 | non_cached_tokens | 9 | -8,677.11 | [-42,713.67, +14,658.89] |
+| C6 - C3 | score | 9 | +0.00 | [+0.00, +0.00] |

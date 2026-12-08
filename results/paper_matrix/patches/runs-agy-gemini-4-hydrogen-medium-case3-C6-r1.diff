@@ -1,0 +1,82 @@
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 98594e78e..7f05ac1de 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -7,0 +8 @@
++import json
+@@ -9,0 +11,3 @@ import random
++import socket
++import urllib.error
++import urllib.request
+@@ -40,0 +45,3 @@ first_run = True
++logger = logging.getLogger('main')
++
++SHIPPING_REQUEST_TIMEOUT_SECONDS = 5
+@@ -115,0 +123,65 @@ def get_product_list(request_product_ids):
++def _normalize_address(address):
++    if address is None or isinstance(address, dict):
++        return address
++    return {
++        "street_address": getattr(address, "street_address", ""),
++        "city": getattr(address, "city", ""),
++        "state": getattr(address, "state", ""),
++        "country": getattr(address, "country", ""),
++        "zip_code": getattr(address, "zip_code", ""),
++    }
++
++
++def _get_shipping_quote_usd(product_id, address, shipping_addr, caller_service):
++    """Fetch estimated shipping cost in USD for a single product, or None if unavailable."""
++    payload = json.dumps({
++        "address": address,
++        "items": [{"product_id": product_id, "quantity": 1}],
++    }).encode("utf-8")
++    req = urllib.request.Request(
++        f"{shipping_addr}/get-quote",
++        data=payload,
++        headers={
++            "Content-Type": "application/json",
++            "X-Caller-Service": caller_service,
++        },
++        method="POST",
++    )
++    try:
++        with urllib.request.urlopen(req, timeout=SHIPPING_REQUEST_TIMEOUT_SECONDS) as resp:
++            data = json.loads(resp.read().decode("utf-8"))
++    except (urllib.error.URLError, TimeoutError, socket.timeout, OSError, ValueError) as exc:
++        logger.warning(f"Shipping quote unavailable for product {product_id}: {exc}")
++        return None
++
++    cost_usd = data.get("cost_usd") if isinstance(data, dict) else None
++    if not isinstance(cost_usd, dict):
++        return None
++
++    try:
++        units = float(cost_usd.get("units", 0))
++        nanos = float(cost_usd.get("nanos", 0))
++    except (TypeError, ValueError):
++        return None
++    return units + nanos / 1_000_000_000
++
++
++def filter_affordable_shipping(product_ids, address, max_shipping_usd):
++    """Return product IDs whose estimated shipping cost is at or below max_shipping_usd."""
++    shipping_addr = os.environ.get("SHIPPING_ADDR", "http://shipping:50050").rstrip("/")
++    if not shipping_addr.startswith(("http://", "https://")):
++        shipping_addr = f"http://{shipping_addr}"
++
++    caller_service = os.environ.get("OTEL_SERVICE_NAME", "recommendation")
++    normalized_address = _normalize_address(address)
++
++    affordable = []
++    for product_id in product_ids:
++        cost_usd = _get_shipping_quote_usd(
++            product_id, normalized_address, shipping_addr, caller_service
++        )
++        if cost_usd is not None and cost_usd <= max_shipping_usd:
++            affordable.append(product_id)
++    return affordable
++
++
+@@ -149 +220,0 @@ if __name__ == "__main__":
+-    logger = logging.getLogger('main')
