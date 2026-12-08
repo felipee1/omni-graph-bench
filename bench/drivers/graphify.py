@@ -1,3 +1,4 @@
+import contextlib
 import json
 import re
 import shutil
@@ -34,16 +35,22 @@ def offline_env(home: Path) -> dict[str, str]:
     return env
 
 
-def run_peak(command: list[str], env: dict[str, str], log: Path) -> tuple[int, float]:
+def run_peak(command: list[str], env: dict[str, str], log: Path, timeout: float = 1800) -> tuple[int, float]:
     with log.open("w", encoding="utf-8") as out:
         proc = psutil.Popen(command, stdout=out, stderr=subprocess.STDOUT, env=env)
         peaks: dict[int, float] = {}
+        deadline = time.perf_counter() + timeout
         while proc.poll() is None:
             # venv python.exe on Windows is a redirector, so the real interpreter and its AST workers are descendants
             try:
                 members = [proc, *proc.children(recursive=True)]
             except psutil.Error:
                 members = []
+            if time.perf_counter() > deadline:
+                for member in reversed(members):
+                    with contextlib.suppress(psutil.Error):
+                        member.kill()
+                raise RuntimeError(f"{Path(command[0]).name} exceeded {timeout:.0f} s; process tree killed")
             for member in members:
                 try:
                     info = member.memory_info()

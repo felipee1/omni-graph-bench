@@ -1,0 +1,173 @@
+diff --git a/src/frontend/gateways/Api.gateway.ts b/src/frontend/gateways/Api.gateway.ts
+index 5cb8ee89a..239024d29 100644
+--- a/src/frontend/gateways/Api.gateway.ts
++++ b/src/frontend/gateways/Api.gateway.ts
+@@ -4 +4 @@
+-import { Ad, Address, Cart, CartItem, Money, PlaceOrderRequest, Product } from '../protos/demo';
++import { Ad, Address, Cart, CartItem, Money, PlaceOrderRequest, Product, ShipOrderResponse } from '../protos/demo';
+@@ -53,0 +54,7 @@ const Apis = () => ({
++  shipOrder(items: CartItem[], address: Address) {
++    return request<ShipOrderResponse>({
++      url: `${basePath}/shipping/ship`,
++      method: 'POST',
++      body: { items, address },
++    });
++  },
+diff --git a/src/frontend/gateways/http/Shipping.gateway.ts b/src/frontend/gateways/http/Shipping.gateway.ts
+index fad32645a..72a918d99 100644
+--- a/src/frontend/gateways/http/Shipping.gateway.ts
++++ b/src/frontend/gateways/http/Shipping.gateway.ts
+@@ -4 +4 @@
+-import { Address, CartItem, GetQuoteResponse } from '../../protos/demo';
++import type { Address, CartItem, GetQuoteResponse, ShipOrderResponse } from '../../protos/demo';
+@@ -55,0 +56,32 @@ const ShippingGateway = () => ({
++    return transformedResponse;
++  },
++  async shipOrder(itemList: CartItem[], address: Address): Promise<ShipOrderResponse> {
++    const requestBody = {
++      items: transformCartItems(itemList),
++      address: transformAddress(address),
++    };
++
++    const shippingAddr = process.env.SHIPPING_ADDR || SHIPPING_ADDR;
++    const response = await fetch(`${shippingAddr}/ship-order`, {
++      method: 'POST',
++      headers: {
++        'Content-Type': 'application/json',
++      },
++      body: JSON.stringify(requestBody),
++    });
++
++    if (!response.ok) {
++      const errorText = await response.text();
++      throw new Error(`HTTP error: ${response.status} ${response.statusText} - ${errorText}`);
++    }
++
++    const data = await response.json();
++
++    if (typeof data?.tracking_id !== 'string' || !data.tracking_id) {
++      throw new Error('Invalid ship order response: missing tracking_id');
++    }
++
++    const transformedResponse: ShipOrderResponse = {
++      trackingId: data.tracking_id,
++    };
++
+diff --git a/src/frontend/pages/api/shipping/ship.ts b/src/frontend/pages/api/shipping/ship.ts
+new file mode 100644
+index 000000000..bf61b146c
+--- /dev/null
++++ b/src/frontend/pages/api/shipping/ship.ts
+@@ -0,0 +1,112 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++
++import type { NextApiRequest, NextApiResponse } from 'next';
++import { context, type Exception, SpanStatusCode, trace } from '@opentelemetry/api';
++import InstrumentationMiddleware from '../../../utils/telemetry/InstrumentationMiddleware';
++import logger from '../../../utils/telemetry/logger';
++import ShippingGateway from '../../../gateways/http/Shipping.gateway';
++import type { Address, CartItem, Empty, ShipOrderResponse } from '../../../protos/demo';
++
++type TResponse = ShipOrderResponse | Empty | { error: string };
++
++const REQUIRED_ADDRESS_FIELDS = ['streetAddress', 'city', 'state', 'country', 'zipCode'] as const;
++const MAX_U32 = 0xffffffff;
++
++const isPlainObject = (value: unknown): value is Record<string, unknown> =>
++  typeof value === 'object' && value !== null && !Array.isArray(value);
++
++const parseAndValidateRequest = (
++  rawBody: unknown
++): { items: CartItem[]; address: Address } | { error: string } => {
++  let payload: unknown = rawBody;
++
++  if (typeof rawBody === 'string') {
++    if (!rawBody.trim()) {
++      return { error: 'Request body is required.' };
++    }
++    try {
++      payload = JSON.parse(rawBody);
++    } catch {
++      return { error: 'Invalid JSON request body.' };
++    }
++  }
++
++  if (!isPlainObject(payload)) {
++    return { error: 'Request body must be a JSON object.' };
++  }
++
++  const { items, address } = payload;
++
++  if (!Array.isArray(items) || items.length === 0) {
++    return { error: 'A non-empty items array is required.' };
++  }
++
++  const validatedItems: CartItem[] = [];
++  for (const item of items) {
++    if (!isPlainObject(item)) {
++      return { error: 'Each item must be an object.' };
++    }
++
++    const { productId, quantity } = item;
++    if (typeof productId !== 'string' || productId.trim() === '') {
++      return { error: 'Each item must include a non-empty string productId.' };
++    }
++
++    if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity <= 0 || quantity > MAX_U32) {
++      return { error: 'Each item must include a positive integer quantity.' };
++    }
++
++    validatedItems.push({ productId, quantity });
++  }
++
++  if (!isPlainObject(address)) {
++    return { error: 'A valid shipping address object is required.' };
++  }
++
++  for (const field of REQUIRED_ADDRESS_FIELDS) {
++    const value = address[field];
++    if (typeof value !== 'string' || value.trim() === '') {
++      return { error: `Address field "${field}" must be a non-empty string.` };
++    }
++  }
++
++  const validatedAddress: Address = {
++    streetAddress: address.streetAddress as string,
++    city: address.city as string,
++    state: address.state as string,
++    country: address.country as string,
++    zipCode: address.zipCode as string,
++  };
++
++  return { items: validatedItems, address: validatedAddress };
++};
++
++const handler = async ({ method, body }: NextApiRequest, res: NextApiResponse<TResponse>) => {
++  switch (method) {
++    case 'POST': {
++      const parsed = parseAndValidateRequest(body);
++      if ('error' in parsed) {
++        return res.status(400).json({ error: parsed.error });
++      }
++
++      try {
++        const { trackingId } = await ShippingGateway.shipOrder(parsed.items, parsed.address);
++        return res.status(200).json({ trackingId });
++      } catch (error) {
++        const span = trace.getSpan(context.active());
++        span?.recordException(error as Exception);
++        span?.setStatus({ code: SpanStatusCode.ERROR });
++
++        logger.error({ err: error }, 'Failed to submit shipment request');
++        return res.status(500).json({ error: 'Failed to ship order.' });
++      }
++    }
++
++    default: {
++      return res.status(405).send('');
++    }
++  }
++};
++
++export default InstrumentationMiddleware(handler);

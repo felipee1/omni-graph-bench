@@ -1,0 +1,126 @@
+diff --git a/src/frontend/gateways/http/Shipping.gateway.ts b/src/frontend/gateways/http/Shipping.gateway.ts
+index fad32645a..c14d86036 100644
+--- a/src/frontend/gateways/http/Shipping.gateway.ts
++++ b/src/frontend/gateways/http/Shipping.gateway.ts
+@@ -7,0 +8,4 @@ const { SHIPPING_ADDR = '' } = process.env;
++export interface ShipOrderResponse {
++  trackingId: string;
++}
++
+@@ -57,0 +62,24 @@ const ShippingGateway = () => ({
++
++  async shipOrder(itemList: CartItem[], address: Address): Promise<ShipOrderResponse> {
++    const requestBody = {
++      items: transformCartItems(itemList),
++      address: transformAddress(address),
++    };
++
++    const response = await fetch(`${SHIPPING_ADDR}/ship-order`, {
++      method: 'POST',
++      headers: {
++        'Content-Type': 'application/json',
++      },
++      body: JSON.stringify(requestBody),
++    });
++
++    if (!response.ok) {
++      const errorText = await response.text();
++      throw new Error(`HTTP error: ${response.status} ${response.statusText} - ${errorText}`);
++    }
++
++    const data = await response.json();
++
++    return { trackingId: data.tracking_id };
++  },
+diff --git a/src/frontend/pages/api/shipping/ship.ts b/src/frontend/pages/api/shipping/ship.ts
+new file mode 100644
+index 000000000..496b443f0
+--- /dev/null
++++ b/src/frontend/pages/api/shipping/ship.ts
+@@ -0,0 +1,86 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++
++import type { NextApiRequest, NextApiResponse } from 'next';
++import InstrumentationMiddleware from '../../../utils/telemetry/InstrumentationMiddleware';
++import logger from '../../../utils/telemetry/logger';
++import ShippingGateway, { ShipOrderResponse } from '../../../gateways/http/Shipping.gateway';
++import { Address, CartItem } from '../../../protos/demo';
++
++type TResponse = ShipOrderResponse | { error: string };
++
++const ADDRESS_FIELDS = ['streetAddress', 'city', 'state', 'country', 'zipCode'] as const;
++
++const isNonEmptyString = (value: unknown): value is string =>
++  typeof value === 'string' && value.trim().length > 0;
++
++const isPlainObject = (value: unknown): value is Record<string, unknown> =>
++  typeof value === 'object' && value !== null && !Array.isArray(value);
++
++// Returns a human-readable reason when the body is invalid, or null when it is valid.
++const validateShipRequest = (body: unknown): string | null => {
++  if (!isPlainObject(body)) {
++    return 'Request body must be a JSON object.';
++  }
++
++  const { items, address } = body;
++
++  if (!Array.isArray(items) || items.length === 0) {
++    return 'items must be a non-empty array.';
++  }
++
++  for (const [index, item] of items.entries()) {
++    if (!isPlainObject(item)) {
++      return `items[${index}] must be an object.`;
++    }
++    if (!isNonEmptyString(item.productId)) {
++      return `items[${index}].productId must be a non-empty string.`;
++    }
++    if (!Number.isInteger(item.quantity) || (item.quantity as number) < 1) {
++      return `items[${index}].quantity must be a positive integer.`;
++    }
++  }
++
++  if (!isPlainObject(address)) {
++    return 'address must be an object.';
++  }
++
++  for (const field of ADDRESS_FIELDS) {
++    if (!isNonEmptyString(address[field])) {
++      return `address.${field} must be a non-empty string.`;
++    }
++  }
++
++  return null;
++};
++
++const handler = async ({ method, body }: NextApiRequest, res: NextApiResponse<TResponse>) => {
++  switch (method) {
++    case 'POST': {
++      const validationError = validateShipRequest(body);
++      if (validationError) {
++        return res.status(400).json({ error: validationError });
++      }
++
++      const items = (body.items as Array<{ productId: string; quantity: number }>).map(
++        ({ productId, quantity }) => ({ productId, quantity }) as CartItem
++      );
++      const address = body.address as Address;
++
++      try {
++        const { trackingId } = await ShippingGateway.shipOrder(items, address);
++        return res.status(200).json({ trackingId });
++      } catch (error) {
++        logger.error({ err: error }, 'Shipping service failed to ship order');
++        return res.status(500).json({ error: 'Failed to ship order.' });
++      }
++    }
++
++    default: {
++      res.setHeader('Allow', 'POST');
++      return res.status(405).end();
++    }
++  }
++};
++
++export default InstrumentationMiddleware(handler);

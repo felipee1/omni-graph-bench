@@ -1,0 +1,16 @@
+{
+ "plugin_loaded": true,
+ "tools_listed": [
+  "omni_brief",
+  "omni_impact",
+  "omni_read_symbol",
+  "omni_search",
+  "omni_trace",
+  "omni_get"
+ ],
+ "response": "**MCP Server:** `omni-mcp_omni`\n\n**MCP Tools:**\n- `omni_brief`\n- `omni_search`\n- `omni_get`\n- `omni_read_symbol`\n- `omni_impact`\n- `omni_trace`\n- `omni_ingest_external`\n- `omni_propose_knowledge`\n- `omni_commit_knowledge`\n- `omni_feedback`\n- `omni_review_queue`\n- `omni_write_skill`\n",
+ "exit_code": 0,
+ "timed_out": false,
+ "wall_seconds": 9.3,
+ "stderr_tail": ""
+}
