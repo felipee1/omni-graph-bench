@@ -10,3 +10,6 @@ dist/
 build/
 *.egg-info/
 paper_overleaf.zip
+paper/main.tex
+paper/references.bib
+paper/check_paper.py
