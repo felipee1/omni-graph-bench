@@ -29,6 +29,8 @@ OMNI = SCRIPTS / ("omni.exe" if os.name == "nt" else "omni")
 # the realworld list minus Skill: Claude Code only offers .claude/skills/ through the Skill tool; same list in every condition
 DISALLOWED = ",".join(t for t in REALWORLD_DISALLOWED.split(",") if t != "Skill")
 C3_DIRECTIVE = (INSTRUCTIONS / "C3.md").read_bytes().decode("utf-8")
+C6_CLAUDE_POINTER = ('Before grepping or reading files broadly, invoke the omnigraph skill (or run omni brief "<task>" --intent edit) '
+                     "and follow its instructions.\n")
 REPO_AGENT_FILES = ("CLAUDE.md", "AGENTS.md")
 CLEAN = ("CLAUDE.md", "GEMINI.md", "AGENTS.md", ".claude/skills", ".agents/skills", ".agents/plugins", ".mcp.json", ".cursor/mcp.json")
 SETUP_AGENT = {"claude": "claude", "agy": "antigravity"}
@@ -80,7 +82,12 @@ def setup(harness: str, condition: str, case: str, workspace: Path, state: Path,
         assert (workspace / SKILL_PATH[harness]).is_file(), f"omni setup did not install {SKILL_PATH[harness]}"
         wrote = [p for p in (".mcp.json", ".cursor/mcp.json") if (workspace / p).exists()]
         assert not wrote, f"omni setup wrote MCP files: {wrote}"
+        if harness == "claude":
+            # addendum 2026-12-08: haiku ignored the passive skill (SMOKE.md); a 1-line pointer, as C3 has its always-loaded CLAUDE.md
+            (workspace / "CLAUDE.md").write_bytes(C6_CLAUDE_POINTER.encode("utf-8"))
+        extra["rules_file_sha256"] = sha256(C6_CLAUDE_POINTER) if harness == "claude" else None
     if condition == "C3":
+        extra["rules_file_sha256"] = sha256(C3_DIRECTIVE)
         (workspace / RULES_FILE[harness]).write_bytes(C3_DIRECTIVE.encode("utf-8"))
         if harness == "agy":
             plugin = workspace / ".agents" / "plugins" / "omni-mcp"
@@ -240,7 +247,7 @@ def run(args: argparse.Namespace) -> None:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m bench.paper_arena")
     parser.add_argument("--harness", choices=["claude", "agy"], required=True)
-    parser.add_argument("--model", required=True, help="claude: sonnet or haiku; agy: gemini-4-carbon-medium")
+    parser.add_argument("--model", required=True, help="claude: sonnet or haiku; agy: gemini-4-hydrogen-medium")
     parser.add_argument("--conditions", default="C0,C3,C6")
     parser.add_argument("--cases", default="case1,case2,case3")
     parser.add_argument("--repeats", type=int, default=3)

@@ -25,7 +25,7 @@ agent harnesses and three models?
 |---|---|---|---|---|---|
 | 1 | Claude Code (`claude -p`) | `sonnet` (Claude Sonnet 5.5) | C0, C3, C6 | 3 x 3 | 27 |
 | 2 | Claude Code (`claude -p`) | `haiku` (Claude Haiku 5.5) | C0, C3, C6 | 3 x 3 | 27 |
-| 3 | Antigravity CLI (`agy -p`) | `gemini-4-carbon-medium` | C0, C6, and C3 if the smoke confirms the workspace plugin | 3 x 3 | 18 or 27 |
+| 3 | Antigravity CLI (`agy -p`) | `gemini-4-carbon-medium` (Addendum 1: `gemini-4-hydrogen-medium`) | C0, C6, and C3 if the smoke confirms the workspace plugin | 3 x 3 | 18 or 27 |
 
 The reported model of every run is recorded (`model_reported`); a run whose reported model differs from the arm's
 model is reported, not dropped.
@@ -122,3 +122,25 @@ the arm 3 C3 plugin check. Smoke rows are not part of the confirmatory data.
   versions are recorded per run.
 - Harnesses differ in built-in tools (Antigravity offers browser, web and image tools that Claude Code runs do not):
   compare conditions within an arm, not arms with each other.
+
+## Addendum 1 (2026-12-08, pre-confirmatory; no confirmatory run had started)
+
+Based on the smoke test (`results/paper_matrix/SMOKE.md`, commit 8e2a51b). Everything not named here stays as frozen
+above.
+
+1. **Arm 3 model.** `gemini-4-carbon-medium` is replaced by `gemini-4-hydrogen-medium` for subscription quota and wall
+   time (carbon needed about 7 minutes per Case 1 run). The carbon runs were smoke-only and are not confirmatory data.
+2. **Claude Code C6 instruction delivery.** In the smoke, Antigravity loaded `.agents/skills/omnigraph/SKILL.md` on its
+   first tool call in 2/2 C6 runs with no rules file, while Claude Code (`haiku`) ignored the offered
+   `.claude/skills/omnigraph/SKILL.md` in 2/2 C6 runs, and C3 had an always-loaded `CLAUDE.md`. To compare MCP (C3)
+   with the CLI skill (C6) on Claude Code without confounding passive skill discovery:
+   - Claude Code C6 (arms 1 and 2): `omni setup --agent claude --scope project --path <work>` as before, plus a
+     one-line `CLAUDE.md` (about 25 tokens): `Before grepping or reading files broadly, invoke the omnigraph skill (or
+     run omni brief "<task>" --intent edit) and follow its instructions.`
+   - Antigravity C6 (arm 3): unchanged, `omni setup --agent antigravity --scope project --path <work>` and no
+     `GEMINI.md`.
+   - C0 unchanged and empty (no rules file, no skills, no MCP). C3 unchanged.
+   Each row records the SHA-256 of the rules file it received (`rules_file_sha256`).
+3. **Micro-smoke before the matrix** (Case 1, one repeat, `results/paper_matrix/smoke_v2.jsonl`, not confirmatory):
+   `claude --model haiku` C6 (300 s), `claude --model sonnet` C6 (600 s), `agy --model gemini-4-hydrogen-medium` C0,
+   C3 and C6 (1500 s).
