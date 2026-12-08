@@ -48,3 +48,29 @@ Single runs: the token differences above are not evidence either way.
   `result.usage` (`smoke_t1500.jsonl`).
 - **Indexer without a timeout.** `run_peak` (used by the OmniGraph index step) now kills the process tree after
   1800 s.
+
+## Micro-smoke v2 after Addendum 1 (Case 1, 1 repeat), 2026-12-08
+
+Addendum 1 (`6c7f1f2`) committed before these runs. Rows: `smoke_v2.jsonl`; table: `smoke_v2_report.md`. Not
+confirmatory.
+
+| run | limit | score | total tokens | non-cached | turns | omni CLI / MCP calls | triggered | wall s |
+|---|---|---|---|---|---|---|---|---|
+| claude / haiku C6 | 300 s | 5/5 | 331,460 | 33,036 | 18 | 2 / 0 | `Skill(omnigraph)` turn 1, `omni brief` turn 2 | 80 |
+| claude / sonnet C6 | 600 s | 5/5 | 146,515 | 32,036 | 8 | 3 / 0 | `Skill(omnigraph)` turn 1, `omni brief` turn 2 | 28 |
+| agy / gemini-4-hydrogen-medium C0 | 1500 s | 5/5 | 352,021 | 61,611 | 15 | 0 / 0 | n/a | 68 |
+| agy / gemini-4-hydrogen-medium C3 | 1500 s | 5/5 | 347,187 | 89,500 | 12 | 0 / 16 | `omni-mcp_omni` (brief first) | 72 |
+| agy / gemini-4-hydrogen-medium C6 | 1500 s | 5/5 | 442,132 | 68,873 | 17 | 2 / 0 | `SKILL.md` read call 1, `omni brief` call 2 | 87 |
+
+- **Claude Code C6 with the 1-line `CLAUDE.md` pointer:** both haiku and sonnet invoked `Skill` with `omnigraph` on
+  their first turn and ran `omni brief` on the second (haiku ignored the skill in 2/2 runs without the pointer).
+- **agy hydrogen C6:** first tool call read `.agents/skills/omnigraph/SKILL.md`, second ran `omni brief`; no rules file.
+- **agy hydrogen C3:** 16 `call_mcp_tool` calls, all to server `omni-mcp_omni` (`omni_brief` first, then
+  `omni_read_symbol`, `omni_search`, `omni_impact`), none returning an error. Its first five tool calls read the
+  server's tool schema files under the isolated profile (`agy-home/.gemini/antigravity-cli/mcp/omni-mcp_omni/*.json`):
+  agy loads MCP schemas lazily, so these reads are part of the MCP condition's cost, not repository exploration.
+- **Token accounting on hydrogen** (15, 12 and 17 model calls): `result.usage` equals the step sum in every field;
+  per step, agy `total_tokens` = input + output, thinking <= output, and cache reads never exceed the previous step's
+  full context, so `cache_read_tokens` is outside `input_tokens`. Same formula as carbon.
+- All five runs were on subscription auth (Claude `apiKeySource: none`; agy OAuth with the isolated profile), reported
+  the requested model, graded 5/5 with the frozen `grade_case1`, and left no process behind.
