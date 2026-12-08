@@ -84,9 +84,10 @@ def report(path: Path) -> str:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m bench.paper_report")
     parser.add_argument("--out", type=Path, default=OUT / "runs.jsonl")
+    parser.add_argument("--md", type=Path, help="default: <out stem>_report.md")
     args = parser.parse_args(argv)
     text = report(args.out)
-    args.out.with_name(f"{args.out.stem}_report.md").write_text(text, encoding="utf-8")
+    (args.md or args.out.with_name(f"{args.out.stem}_report.md")).write_text(text, encoding="utf-8")
     print(text)
 
 
