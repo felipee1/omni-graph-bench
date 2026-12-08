@@ -14,6 +14,7 @@ from bench import arena
 from bench.arena import LIMITED, Audit, agent, append, sha256, tool_audit, usage_limited
 from bench.claude_stream import events, summary
 from bench.realworld_arena import (
+    CASES,
     DISALLOWED,
     PROMPTS,
     RUN_TIMEOUT,
@@ -23,7 +24,6 @@ from bench.realworld_arena import (
     TEMPLATE,
     Work,
     changes,
-    grade_case2,
     prepare,
     read_rows,
 )
@@ -33,7 +33,6 @@ HERE = Path(__file__).resolve().parent
 OUT = Path(__file__).resolve().parents[1] / "results" / "realworld" / "arch_exp"
 COMMITTED = OUT.parent / "realworld.jsonl"
 C3_DIRECTIVE, C6_SKILL = HERE / "realworld_instructions" / "C3.md", HERE / "arch_instructions" / "C6.md"
-CONDITIONS = ("C6", "C5a", "C5b")
 TASK = PROMPTS["case2"]
 SCOUT_TOOLS = arena.DISALLOWED  # the builders' list plus Edit, MultiEdit and Write: the scout cannot edit through tools
 GENERATED = re.compile(r"genproto/|\.pb\.(go|cc|h)$|_pb2(_grpc)?\.py$|protos/demo\.ts$")
@@ -153,8 +152,8 @@ def cli_env(state: Path, home: str) -> dict[str, str]:
     return {"OMNI_HOME": home, "OMNI_CLI_SESSION": f"cli-{int(time.time())}", "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
 
 
-def run_c6(workspace: Path, state: Path) -> list[dict[str, Any]] | None:
-    mount, _, _ = prepare("case2", "C3", workspace, state)
+def run_c6(case: str, workspace: Path, state: Path) -> list[dict[str, Any]] | None:
+    mount, _, _ = prepare(case, "C3", workspace, state)
     try:
         env = cli_env(state, mount.servers["omni"]["env"]["OMNI_HOME"])
         with environ(env):
@@ -162,7 +161,8 @@ def run_c6(workspace: Path, state: Path) -> list[dict[str, Any]] | None:
                                   timeout=300)
         if warm.returncode != 0:
             raise RuntimeError(f"omni-cli warm-up failed: {warm.stderr[-400:]}")
-        row = stage("C6", "agent", workspace, {}, TEMPLATE.format(task=TASK), DISALLOWED, C6_SKILL.read_bytes().decode("utf-8"), env)
+        label = "C6" if case == "case2" else f"{case}-C6"
+        row = stage(label, "agent", workspace, {}, TEMPLATE.format(task=PROMPTS[case]), DISALLOWED, C6_SKILL.read_bytes().decode("utf-8"), env)
     finally:
         mount.cleanup()
     return [row] if row else None
@@ -210,33 +210,33 @@ def run_c5b(workspace: Path, state: Path, base: str) -> list[dict[str, Any]] | N
     return rows
 
 
-def run_one(condition: str) -> dict[str, Any] | None:
-    root = RUNS / "arch" / condition
+def run_one(case: str, condition: str) -> dict[str, Any] | None:
+    root = RUNS / "arch" / f"{case}-{condition}"
     try:
         with checkout(SLUG, SHA, root / "ws") as workspace:
             state = root / "state"
             state.mkdir(parents=True, exist_ok=True)
             base = git("-C", str(workspace), "rev-parse", "HEAD").strip()
             started = time.perf_counter()
-            rows = {"C6": lambda: run_c6(workspace, state), "C5a": lambda: run_c5a(workspace, state),
+            rows = {"C6": lambda: run_c6(case, workspace, state), "C5a": lambda: run_c5a(workspace, state),
                     "C5b": lambda: run_c5b(workspace, state, base)}[condition]()
             if rows is None:
                 return None
             (workspace / "CLAUDE.md").unlink(missing_ok=True)
             setup = git("-C", str(workspace), "log", "--format=%H", "-1", "--grep=Workspace setup").strip() or base
-            return graded(condition, workspace, setup, rows, time.perf_counter() - started)
+            return graded(case, condition, workspace, setup, rows, time.perf_counter() - started)
     finally:
         remove(root)
 
 
-def graded(condition: str, workspace: Path, base: str, rows: list[dict[str, Any]], elapsed: float) -> dict[str, Any]:
+def graded(case: str, condition: str, workspace: Path, base: str, rows: list[dict[str, Any]], elapsed: float) -> dict[str, Any]:
     added, diff_lines, patch = changes(workspace, base)
-    checks = grade_case2(Work(workspace, added, lambda p: git("-C", str(workspace), "show", f"{base}:{p}")))
+    checks = CASES[case].grader(Work(workspace, added, lambda p: git("-C", str(workspace), "show", f"{base}:{p}")))
     (OUT / "patches").mkdir(parents=True, exist_ok=True)
-    (OUT / "patches" / f"case2-{condition}.diff").write_text(patch, encoding="utf-8")
+    (OUT / "patches" / f"{case}-{condition}.diff").write_text(patch, encoding="utf-8")
     keys = ("total_tokens", "non_cached_tokens", "turns", "wall_seconds", "mcp_calls", "omni_cli_calls")
-    return {"case": "case2", "condition": condition, "score": sum(checks), "strict_pass": all(checks),
-            "checks": dict(zip(("proto_additive", "checkout_populates", "accounting_logs", "fraud_detection_logs", "syntax"), checks, strict=True)),
+    return {"case": case, "condition": condition, "score": sum(checks), "strict_pass": all(checks),
+            "checks": dict(zip(CASES[case].checks, checks, strict=True)),
             **{k: sum(r[k] for r in rows) for k in keys}, "first_turn_prompt_tokens": [r["first_turn_prompt_tokens"] for r in rows],
             "agents": len(rows), "elapsed_seconds": elapsed, "files_changed": sorted(added), "diff_lines": diff_lines,
             "regenerated_protobuf": any(GENERATED.search(p) for p in added), "handwritten_diff_lines": hand_lines(patch),
@@ -254,15 +254,17 @@ def hand_lines(patch: str) -> int:
 
 
 def run(args: argparse.Namespace) -> None:
-    done = {r["condition"] for r in read_rows(args.out)}
-    for condition in [c for c in CONDITIONS if c not in done and (not args.conditions or c in args.conditions.split(","))]:
-        print(f"{condition}: running", flush=True)
-        row = run_one(condition)
+    done = {(r["case"], r["condition"]) for r in read_rows(args.out)}
+    jobs = [("case2", "C6"), ("case2", "C5a"), ("case2", "C5b"), ("case1", "C6"), ("case3", "C6")]
+    for case, condition in [j for j in jobs if j not in done and (not args.conditions or j[1] in args.conditions.split(","))
+                            and (not args.cases or j[0] in args.cases.split(","))]:
+        print(f"{case} {condition}: running", flush=True)
+        row = run_one(case, condition)
         if row is None:
             print(f"{condition}: usage limit or non-subscription auth; nothing recorded", flush=True)
             break
         append(args.out, row)
-        print(f"{condition}: score={row['score']} tokens={row['total_tokens']:,} nc={row['non_cached_tokens']:,} turns={row['turns']} "
+        print(f"{case} {condition}: score={row['score']} tokens={row['total_tokens']:,} nc={row['non_cached_tokens']:,} turns={row['turns']} "
               f"agents={row['agents']} diff={row['diff_lines']} hand={row['handwritten_diff_lines']} regen={row['regenerated_protobuf']} "
               f"cli={row['omni_cli_calls']}", flush=True)
     print("done", flush=True)
@@ -281,7 +283,7 @@ def first_turn(condition: str) -> int | None:
 
 def report(path: Path) -> str:
     committed = [r for r in read_rows(COMMITTED) if r["case"] == "case2"]
-    rows = sorted(committed, key=lambda r: r["condition"]) + read_rows(path)
+    rows = sorted(committed, key=lambda r: r["condition"]) + [r for r in read_rows(path) if r["case"] == "case2"]
     c0, c3 = (next(r["total_tokens"] for r in committed if r["condition"] == c) for c in ("C0", "C3"))
     out = ["| cond | 1st-turn prompt | score | strict | total tokens | non-cached | turns | wall s | diff lines | hand-written | regenerated | vs C0 | vs C3 |",
            "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
@@ -297,16 +299,41 @@ def report(path: Path) -> str:
             "|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in read_rows(path):
         for s in r["stages"]:
-            out.append(f"| {r['condition']} | {s['stage']} | {s['first_turn_prompt_tokens']:,} | {s['total_tokens']:,} | {s['non_cached_tokens']:,} | "
+            out.append(f"| {r['case']} {r['condition']} | {s['stage']} | {s['first_turn_prompt_tokens']:,} | {s['total_tokens']:,} | {s['non_cached_tokens']:,} | "
                        f"{s['turns']} | {s['wall_seconds']:.0f} | {s['mcp_calls']} | {s['omni_cli_calls']} | {len(s['files_touched'])} | "
                        f"{' > '.join(s['tool_sequence'])} |")
-    return "\n".join(out) + "\n"
+    return "\n".join([*three_cases(path), "", "## Case 2 architectures", "", *out]) + "\n"
+
+
+def three_cases(path: Path) -> list[str]:
+    rows = {(r["case"], r["condition"]): r for r in read_rows(COMMITTED)} | {(r["case"], r["condition"]): r for r in read_rows(path)}
+    out = ["## Three real-world cases", "", "| case | cond | score | total tokens | non-cached | turns | omni-cli | vs C0 | vs C3 |",
+           "|---|---|---|---|---|---|---|---|---|"]
+    totals: dict[str, list[int]] = {}
+    for case in ("case1", "case2", "case3"):
+        c0, c3 = rows[(case, "C0")]["total_tokens"], rows[(case, "C3")]["total_tokens"]
+        for condition in ("C0", "C1", "C2", "C3", "C6"):
+            r = rows.get((case, condition))
+            if r is None:
+                continue
+            sums = totals.setdefault(condition, [0, 0, 0])
+            sums[0] += r["total_tokens"]
+            sums[1] += r["non_cached_tokens"]
+            sums[2] += r["score"]
+            out.append(f"| {case} | {condition} | {r['score']}/5 | {r['total_tokens']:,} | {r['non_cached_tokens']:,} | {r['turns']} | "
+                       f"{r.get('omni_cli_calls', '-')} | {100 * (r['total_tokens'] / c0 - 1):+.0f}% | {100 * (r['total_tokens'] / c3 - 1):+.0f}% |")
+    out += ["", "| cond | score | total tokens, 3 cases | non-cached, 3 cases | vs C0 | vs C3 |", "|---|---|---|---|---|---|"]
+    for condition, (total, uncached, score) in totals.items():
+        out.append(f"| {condition} | {score} | {total:,} | {uncached:,} | {100 * (total / totals['C0'][0] - 1):+.0f}% | "
+                   f"{100 * (total / totals['C3'][0] - 1):+.0f}% |")
+    return out
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m bench.arch_arena")
     parser.add_argument("phase", choices=["run", "report"])
     parser.add_argument("--conditions", default="")
+    parser.add_argument("--cases", default="")
     parser.add_argument("--out", type=Path, default=OUT / "arch.jsonl")
     args = parser.parse_args(argv)
     if args.phase == "run":
