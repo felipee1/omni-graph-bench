@@ -59,6 +59,21 @@ def paired_rows(rows: list[dict[str, Any]]) -> list[str]:
     return out
 
 
+def case_rows(rows: list[dict[str, Any]]) -> list[str]:
+    out = ["| case | cond | n | strict 5/5 | total tokens mean | median | non-cached mean | turns |",
+           "|---|---|---|---|---|---|---|---|"]
+    by: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    for r in rows:
+        by[(r["case"], r["condition"])].append(r)
+    for (case, condition), group in sorted(by.items()):
+        tokens = [float(r["total_tokens"]) for r in group]
+        cells = [case, condition, str(len(group)), f"{sum(r['strict_pass'] for r in group)}/{len(group)}", f"{mean(tokens):,.0f}",
+                 f"{statistics.median(tokens):,.0f}", f"{mean([float(r['non_cached_tokens']) for r in group]):,.0f}",
+                 f"{mean([float(r['turns']) for r in group]):.1f}"]
+        out.append("| " + " | ".join(cells) + " |")
+    return out
+
+
 def report(path: Path) -> str:
     rows = read_rows(path)
     failures = [r for r in rows if r.get("infrastructure_failure")]
@@ -75,7 +90,11 @@ def report(path: Path) -> str:
         reported = sorted({str(r.get("model_reported")) for r in group})
         versions = sorted({str(r.get("omni_graph_version")) for r in group})
         out += ["", f"## {harness} / {model} (reported model: {', '.join(reported)}; omni-graph {', '.join(versions)})", "",
-                *condition_rows(group), "", *paired_rows(group)]
+                *condition_rows(group), "", *paired_rows(group), "", "Per case:", "", *case_rows(group)]
+    corrected = [r["run_id"] for r in ok if r.get("superseded")]
+    if corrected:
+        out += ["", "## Corrected rows", "", *[f"- {r}: token fields re-derived from its stream (Addendum 3); original values kept "
+                                             "under `superseded` in the row." for r in corrected]]
     if failures:
         out += ["", "## Infrastructure failures", "", *[f"- {r['run_id']}: {r['error'][:300]}" for r in failures]]
     return "\n".join(out) + "\n"

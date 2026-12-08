@@ -29,9 +29,10 @@ per cell; studies 1, 3a and 4 make no LLM calls ($0).
 | Track 1 C6 vs C0 total tokens | +8.9k (C6 costs more than no tool), p_holm 0.025 | same |
 | Code-STALE OmniGraph precision / recall / FIR | 1.00 / 1.00 [0.87, 1.00] / 0.00 [0.00, 0.13] | `results/code_stale/report.md` |
 | Code-STALE file-hash baseline precision / recall / FIR | 0.50 / 1.00 / 1.00 | same |
-| Paper matrix C6 - C0 total tokens, mean [95% CI]: agy hydrogen / haiku / sonnet | -52.8k [-417.8k, +266.3k] / -101.9k [-420.3k, +145.4k] (as recorded; see caveat) / -5.7k [-133.8k, +99.9k] | `results/paper_matrix/report.md` |
+| Paper matrix C6 - C0 total tokens, mean [95% CI]: agy hydrogen / haiku / sonnet | -52.8k [-417.8k, +266.3k] / -269.1k [-593.7k, +3.1k] (one row corrected; see caveat) / -5.7k [-133.8k, +99.9k] | `results/paper_matrix/report.md` |
 | Paper matrix C6 - C3 total tokens, mean [95% CI]: agy hydrogen / haiku / sonnet | +35.9k [-277.5k, +315.7k] / -476.4k [-1,038.1k, -21.7k] / -36.6k [-130.1k, +44.5k] | same |
 | Paper matrix strict 5/5, C0 / C3 / C6: agy hydrogen / haiku / sonnet | 9/9/9 of 9; 7/7/6 of 9; 9/8/7 of 9 | same |
+| Paper matrix C6 - C0 non-cached tokens, mean [95% CI]: agy hydrogen / haiku / sonnet | -6.8k [-25.6k, +10.2k] / -14.6k [-26.9k, -3.1k] / -2.0k [-6.0k, +2.4k] | same |
 
 ## Caveats that travel with the numbers
 
@@ -40,5 +41,6 @@ per cell; studies 1, 3a and 4 make no LLM calls ($0).
 - Exp 1 codebase-memory peak RAM: the harness logged only its wrapper; directly measured indexer peaks are in the
   report footnote for requests and sympy only.
 - Code-STALE is Python only, on one-file projects, with one environment per case (disclosed deviation).
-- Paper matrix: one row, `runs-claude-haiku-case2-C0-r3`, undercounts tokens (Claude Code emitted 2 `result` events after a backgrounded Bash task; only the last was read). Recorded 77,710 total / 2,107 non-cached / 1 turn; its committed stream sums to 1,582,555 / 105,476 / 50. Left as recorded; with the stream values, haiku C6 - C0 becomes -269.1k [-593.7k, +3.1k] total and -14.6k [-26.9k, -3.1k] non-cached. Fixed for Arm 1 by Addendum 3.
+- Paper matrix: one row, `runs-claude-haiku-case2-C0-r3`, was misparsed (Claude Code emitted 2 `result` events after a backgrounded Bash task; only the last was read: 77,710 total / 2,107 non-cached / 1 turn). It was corrected from its committed stream with the Addendum 3 parser to 1,582,555 / 105,476 / 50; the original values are kept under `superseded` in the row. As recorded, haiku C6 - C0 was -101.9k [-420.3k, +145.4k] total and -3.1k [-17.8k, +14.3k] non-cached; the correction moves the non-cached CI off zero. Its wall time (753 s) includes a 600 s wait for the background task.
+- Paper matrix case 3: all 10 sub-5 runs are Claude case 3 (C0 2, C3 3, C6 5). 8 fail `snake_case_request`: 6 forward the caller's `address` dict unchanged instead of building snake_case keys (the prompt does not define the dict's shape; the frozen grader requires explicit keys) and 2 also send camelCase `productId`. 3 (haiku C3 r1, C6 r1, C6 r2) fail `rules_a_and_b`: the `X-Caller-Service` rule never entered their context (neither the brief they ran nor any file they read contained it).
 - Paper matrix: 9 pairs per comparison per arm; arms are not pooled; agy and Claude token totals use different formulas (agy has no cache writes), so compare within an arm only.
