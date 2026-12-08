@@ -22,7 +22,6 @@ def call_key(model_id: str, batch: int, texts: list[str]) -> bytes:
 
 
 class EmbedCache:
-    # keyed by the whole embed() call: a hit replays the exact float32 output that the same native call produces
     def __init__(self, model: Any, read: bool, path: Path = PATH) -> None:
         self.original: Callable[..., Matrix] = model.embed
         self.model_id = f"{model.spec.name}:{model.spec.onnx_sha256}"

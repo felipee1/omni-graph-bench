@@ -26,7 +26,6 @@ def drop_tests(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def scores(rows: Sequence[dict[str, Any]], golds: dict[str, Gold]) -> Scores:
-    # intent-to-treat: an instance with no row scores as an empty prediction
     by_id = {r["instance_id"]: r for r in rows}
     out: Scores = {}
     for iid, gold in golds.items():
@@ -41,7 +40,6 @@ def bootstrap_ci(diffs: Sequence[float]) -> tuple[float, float]:
     values = np.asarray(diffs, dtype=float)
     if not len(values):
         return (float("nan"), float("nan"))
-    # the same seed and instance count give the same resampled instances for every comparison (joint resampling)
     picks = np.random.default_rng(SEED).integers(0, len(values), size=(RESAMPLES, len(values)))
     means = values[picks].mean(axis=1)
     return (float(np.percentile(means, 2.5)), float(np.percentile(means, 97.5)))
@@ -54,7 +52,6 @@ def mcnemar(a: Sequence[float], b: Sequence[float]) -> float:
 
 
 def signed_rank(diffs: Sequence[float]) -> float:
-    # zero differences are dropped first (zero_method="wilcox"), so scipy picks exact or normal on the nonzero diffs alone
     nonzero = [d for d in diffs if d]
     return float(wilcoxon(nonzero, zero_method="wilcox").pvalue) if nonzero else 1.0
 

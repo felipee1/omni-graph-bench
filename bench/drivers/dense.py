@@ -8,7 +8,6 @@ from omni.models import Embedder, embedder
 from bench.drivers import IndexStats, QueryResult, source_files
 from bench.embed_cache import install
 
-# 20-line windows average ~200 BGE tokens; 40-line windows (~385 tokens) cost 2x per line on CPU attention
 CHUNK_LINES = 20
 OVERLAP = 0
 
@@ -27,7 +26,6 @@ class DenseDriver:
     def index(self, repo_dir: Path, cache_key: str, use_cache: bool = True) -> IndexStats:
         start = time.perf_counter()
         self.model = embedder("en", models_dir())
-        # same quantized model as OmniGraph; arena shrinkage only in this worker process to bound RAM
         self.model.run_options.add_run_config_entry("memory.enable_memory_arena_shrinkage", "cpu:0")
         cache = install(self.model, read=use_cache)
         parts = [np.zeros((0, 384), dtype=np.float32)]
@@ -41,7 +39,6 @@ class DenseDriver:
                 texts.append(source.path + "\n" + "\n".join(lines[first:last]))
                 if last >= len(lines):
                     break
-            # one call per file so unchanged files hit the cache; batch=1 ran 111 chunks/s vs 55 at batch=8 on 6 cores
             parts.append(self.model.embed(texts, batch=1))
         self.matrix = np.vstack(parts)
         return IndexStats(time.perf_counter() - start, len(self.symbols_by_file), len(self.chunks),

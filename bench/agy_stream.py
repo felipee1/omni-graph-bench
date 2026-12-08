@@ -53,7 +53,6 @@ def kill(pids: set[int]) -> None:
 
 
 def run_agy(workspace: Path, prompt: str, model: str, timeout: int, env: dict[str, str]) -> tuple[str, str, int | None, bool, float]:
-    # the prompt is one argv element (-p=<prompt>): no shell, so spaces, quotes and newlines reach agy intact
     command = [shutil.which("agy") or "agy", f"-p={prompt}", "--model", model, "--output-format", "stream-json",
                "--dangerously-skip-permissions", "--print-timeout", f"{timeout}s"]
     return run_tree(command, workspace, env, "", timeout)
@@ -87,8 +86,6 @@ def summary(stdout: str) -> dict[str, Any]:
     calls = tool_calls(done)
     commands = [str(c["parameters"].get("CommandLine", "")) for c in calls if c["tool"] == "run_command"]
     contexts = [usage_of(s["usage"])["input_tokens"] + usage_of(s["usage"])["cache_read_tokens"] for s in responses]
-    # verified on real runs: input_tokens excludes cache_read_tokens, output_tokens includes thinking_tokens, and agy's
-    # own total_tokens is input + output; total here also counts cache reads, like the Claude rows
     return {"usage_raw": result.get("usage"), "usage_step_sum": step_sum, "step_sum_matches_result": step_sum == final,
             **{k: final[k] for k in FIELDS if k != "total_tokens"}, "agy_total_tokens": final["total_tokens"],
             "total_tokens": final["input_tokens"] + final["cache_read_tokens"] + final["output_tokens"],

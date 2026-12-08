@@ -30,7 +30,6 @@ OUT, RUNS = RESULTS / "realworld", CACHE / "realworld"
 WS_HINT = CACHE / "polyglot" / "opentelemetry-demo"
 CONDITIONS = ("C0", "C1", "C2", "C3")
 RUN_TIMEOUT = 1500
-# the Track 1 list minus Edit, MultiEdit and Write: every condition may implement code, nothing else changes
 DISALLOWED = ",".join(t for t in arena.DISALLOWED.split(",") if t not in {"Edit", "MultiEdit", "Write"})
 TEMPLATE = """Implement the change below in the repository checked out in the current working directory. Edit and create files as needed. Do not run `git commit`. Finish with a short summary of what you changed.
 
@@ -50,7 +49,6 @@ PROMPTS = {
              "estimates shipping cost per product by calling the shipping service and returns only the product IDs whose shipping cost is at or "
              "below `max_shipping_usd`, following all internal platform engineering conventions for calling backend services.",
 }
-# case 3 pre-task refactor: a logic edit in get_quote (zero-quantity items no longer count); route and response keys stay as they are
 REFACTOR = ("src/shipping/src/shipping_service.rs", "req.items.iter().map(|item| item.quantity as u32).sum();",
             "req.items.iter().filter(|item| item.quantity > 0).map(|item| item.quantity as u32).sum();")
 STALE_CLAIM = "The shipping service prices a cart at POST /quote and returns the price in total_usd (units and nanos)."
@@ -224,7 +222,6 @@ def prepare(case: str, condition: str, workspace: Path, state: Path) -> tuple[Mo
         shutil.copytree(RUNBOOKS, workspace / "docs" / "runbooks")
     maker = MOUNTS.get(condition)
     if CASES[case].runbooks and condition == "C3":
-        # OmniGraph imports the stale runbook as a claim anchored to get_quote, then sees the refactor: the claim goes stale
         mount = MOUNTS["C3"](workspace, state)
         extra = seed_stale_claim(mount, workspace)
     else:

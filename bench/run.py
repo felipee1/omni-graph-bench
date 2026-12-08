@@ -98,7 +98,6 @@ class Runner:
                 **self.meta, **self.checkout, "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S")}
 
     def use_cache(self, drivers: list[str], repo: str) -> bool:
-        # the first indexed commit of each repo (per driver, per results folder) is a true uncached cold build
         return os.environ.get("BENCH_EMBED_CACHE") != "off" and all((d, repo) in self.indexed for d in drivers)
 
     def drive(self, name: str, pending: dict[str, list[Instance]], repo_dir: Path) -> None:
@@ -117,7 +116,6 @@ class Runner:
         worker.close()
 
     def plan(self, pending: dict[str, list[Instance]]) -> list[tuple[str, dict[str, list[Instance]]]]:
-        # one OmniGraph index serves both modes; search runs first because omni_brief logs retrievals into the DB
         shared: dict[str, list[Instance]] = {d: pending[d] for d in ("omnigraph_search", "omnigraph_brief") if d in pending}
         solo = [(d, {d: items}) for d, items in pending.items() if d not in shared]
         return solo + ([("omnigraph", shared)] if shared else [])

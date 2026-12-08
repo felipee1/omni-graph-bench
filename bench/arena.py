@@ -48,15 +48,12 @@ SOURCES = {
     "C4": "none; the OmniGraph brief is prepended to the prompt (exploratory pre-hook arm, not in the preregistered family)",
 }
 RUN_TIMEOUT, INDEX_TIMEOUT = 600, 1800
-# identical for C0-C3: editing, web, subagents and every unrelated built-in; the model keeps Bash, Glob, Grep, Read + the condition's MCP tools
 DISALLOWED = ",".join([
     "Edit", "MultiEdit", "Write", "NotebookEdit", "WebFetch", "WebSearch", "Agent", "Task", "TaskCreate", "TaskGet", "TaskList", "TaskUpdate",
     "TaskOutput", "TaskStop", "TodoWrite", "CronCreate", "CronDelete", "CronList", "DesignSync", "EnterWorktree", "ExitWorktree", "EnterPlanMode",
     "ExitPlanMode", "AskUserQuestion", "ListAgents", "ListMcpResourcesTool", "ReadMcpResourceTool", "ReadMcpResourceDirTool", "McpTaskCheck",
     "Monitor", "PowerShell", "PushNotification", "RemoteTrigger", "ReportFindings", "ScheduleWakeup", "SendMessage", "Skill", "ToolSearch"])
-# MCP schemas load up front instead of behind ToolSearch, so the model can call them on turn 1 and their prompt cost is measured
 AGENT_ENV = {"ENABLE_TOOL_SEARCH": "false"}
-# C4: brief computed before launch and prepended; MCP schemas stay deferred, so ToolSearch must stay allowed to reach omni_search
 PREHOOK = "C4"
 PREHOOK_HEAD = "## Pre-fetched Codebase Context (OmniGraph)"
 PREHOOK_HINT = "If you need more information not listed above, use the omni_search tool (or Grep/Read) to find it."
@@ -117,10 +114,8 @@ def select(seed: int) -> list[str]:
         members = sorted((i for i in load("swe_lite") if i.repo == repo and i.instance_id not in excluded
                           and official_gold(i).functions and not names_target(i)), key=lambda i: i.instance_id)
         rng.shuffle(members)
-        # multi-function issues first (stable sort keeps the shuffle inside each group); Lite has no multi-file issues
         members.sort(key=lambda i: len(official_gold(i).functions) < 2)
         picks.append([i.instance_id for i in members[:count]])
-    # round-robin over repos, so --limit 2 is one django and one sympy issue
     order = [i for group in itertools.zip_longest(*picks) for i in group if i]
     IDS.parent.mkdir(parents=True, exist_ok=True)
     IDS.write_text("\n".join(order) + "\n", encoding="utf-8")
@@ -226,7 +221,6 @@ def tool_audit(audit: Audit) -> dict[str, Any]:
 
 
 def usage_limited(final_message: str, is_error: bool, stderr: str) -> bool:
-    # is_error is also true when the stream has no result event at all (crash, cut-off)
     text = f"{final_message}\n{stderr[-4000:]}".lower()
     return is_error and "limit" in text and any(w in text for w in LIMIT_WORDS)
 
@@ -292,7 +286,6 @@ def mount_omni(workspace: Path, state: Path, prehook: bool = False) -> Mount:
 
 
 def mount_omni_cli(workspace: Path, state: Path) -> Mount:
-    # C6: the same OmniGraph index and daemon as C3, reached through the omni-cli Bash helper instead of an MCP server
     mount = mount_omni(workspace, state)
     env = cli_env(state, mount.servers["omni"]["env"]["OMNI_HOME"])
     warm = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "omni_cli.py"), "search", "main"], cwd=workspace,
@@ -365,7 +358,6 @@ def agent(workspace: Path, config: Path, prompt: str, model: str, condition: str
         out, err = proc.communicate()
     finally:
         done.set()
-        # MCP servers and daemons the CLI started: nothing may outlive the run
         kill(seen)
     return out or "", err or "", proc.returncode, timed_out, round(time.perf_counter() - started, 1)
 
@@ -448,7 +440,6 @@ def attempt(item: Instance, condition: str, root: Path, ctx: Context) -> dict[st
 def run_instance(item: Instance, conditions: list[str], ctx: Context) -> None:
     root = WORK / item.instance_id
     print(f"{item.instance_id}: {', '.join(conditions)}", flush=True)
-    # per-issue shuffled condition order, so prompt-cache warmth does not favour one condition
     order = sorted(conditions, key=lambda c: sha256(f"{ctx.args.seed}:{item.instance_id}:{c}"))
     try:
         for condition in order:

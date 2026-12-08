@@ -5,7 +5,6 @@ from typing import Any
 from bench.dataset import RESULTS
 
 OUT = RESULTS / "trust_probe"
-# before: the committed Track 1 and Phase 2 rows (same-shape directive, OmniGraph v1.3 / v1.3.1); after: trust-first directive, v1.3.2
 RUNS = [("django__django-13158", RESULTS / "arena" / "swe_lite_track1.jsonl", OUT / "swe_lite.jsonl"),
         ("T2", RESULTS / "polyglot" / "phase2.jsonl", OUT / "polyglot.jsonl"),
         ("T3", RESULTS / "polyglot" / "phase2.jsonl", OUT / "polyglot.jsonl")]

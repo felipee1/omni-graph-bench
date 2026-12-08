@@ -1,85 +1,113 @@
 # omni-graph-bench
 
-This benchmark measures code localization on LocAgent's public benchmarks (ACL 2025). It compares OmniGraph v1.2 against BM25, a naive dense RAG baseline and codebase-memory-mcp. All drivers are local and make zero LLM calls.
+The reproducibility artifact for the OmniGraph paper. It contains the harnesses, frozen preregistrations, raw
+results, agent transcripts and patches behind every number in the paper. OmniGraph itself is at
+<https://github.com/felipee1/omni-graph>.
 
-| Dataset | HF id | Rows | Revision pinned in |
+[PAPER_INDEX.md](PAPER_INDEX.md) is the authoritative map from each claim to its file, commit and OmniGraph version.
+The table below repeats its study list.
+
+## Studies
+
+| # | Study | Question | Preregistration |
 |---|---|---|---|
-| `swe_lite` | `czlll/SWE-bench_Lite` (`test`) | 274 (LocAgent's filtered Lite, not 300) | `results/swe_lite/dataset_revision.txt` |
-| `loc_bench` | `czlll/Loc-Bench_V1` (`test`) | 560 | `results/loc_bench/dataset_revision.txt` |
-
-On first use, the runner resolves each dataset's HF commit SHA and writes it to that file. Every later run loads exactly that revision.
+| 1 | SWE-bench Lite retrieval (Exp 1) | File/function localization by retrieval alone, 224 confirmatory instances, 6 drivers | [`PREREGISTRATION.md`](PREREGISTRATION.md) |
+| 1d | Exp 1 dev split (diagnostic only) | The 50 pilot instances whose error analysis drove v1.3; excluded from every test | `PREREGISTRATION.md` deviation 2 |
+| 2 | Track 1 localization arena | Agent tokens, turns and File/Fn@5 with no tool (C0), codebase-memory-mcp (C1), graphify (C2), OmniGraph MCP (C3), OmniGraph CLI skill (C6); 20 instances x 5 | [`PREREGISTRATION_ARENA.md`](PREREGISTRATION_ARENA.md) |
+| 2t | Trust-first probe | Symmetric directives on django-13158, 12 runs, before/after | — (exploratory) |
+| 3a | Polyglot Phase 1 | Cross-service indexing and contract audit on opentelemetry-demo 3.1.0, $0 | [`PREREGISTRATION_POLYGLOT.md`](PREREGISTRATION_POLYGLOT.md) |
+| 3b | Polyglot Phase 2 | Agent impact recall on cross-service tasks | [`PREREGISTRATION_POLYGLOT.md`](PREREGISTRATION_POLYGLOT.md) |
+| 3c | Real-world implementation cases 1-3 | Feature implementation on opentelemetry-demo, 3 cases x C0-C3 (scored 0-5), plus C6 | [`PREREGISTRATION_REALWORLD.md`](PREREGISTRATION_REALWORLD.md) |
+| 4 | Code-STALE (Exp 4) | Does an anchored claim go stale exactly when its function's logic changes? 50 real Python commits, 3 systems, $0 | [`PREREGISTRATION_CODE_STALE.md`](PREREGISTRATION_CODE_STALE.md) |
+| 5 | Paper matrix (3 harness/model arms) | Tokens, turns and 0-5 score on realworld cases 1-3 for C0 (no tool), C3 (OmniGraph MCP) and C6 (OmniGraph CLI skill via `omni setup`); 3 arms x 3 cases x 3 conditions x 3 repeats = 81 runs, 1500 s limit, subscription auth | [`PREREGISTRATION_PAPER_MATRIX.md`](PREREGISTRATION_PAPER_MATRIX.md) |
 
 ## Setup
 
+Measured on Windows 11 (AMD Ryzen 5 7600X, 15.6 GB RAM, CPU only) with Python 3.12 and
+[uv](https://docs.astral.sh/uv/). The bench installs OmniGraph from a sibling checkout named `omni-graph-v2`, and
+the agent harnesses record that checkout's commit in every row:
+
 ```powershell
-uv sync                                                # Python 3.12, installs omni-graph[langs] from ../omni-graph-v2 (non-editable)
-uv run python -m bench.drivers.codebase_memory check   # downloads the pinned v0.12.1 release, verifies sha256, lists MCP tools
-uv run python -m bench.drivers.graphify               # isolated venv .cache/tools/graphify-venv with graphifyy[mcp]==0.9.126
+git clone https://github.com/felipee1/omni-graph ../omni-graph-v2
+git -C ../omni-graph-v2 checkout v1.4.1        # the version a study used: OmniGraph version column of PAPER_INDEX.md
+uv sync --reinstall-package omni-graph          # Python 3.12, omni-graph[langs,mcp] from ../omni-graph-v2 (non-editable)
+uv run omni init                                # downloads OmniGraph's local models once
+uv run python -m bench.drivers.codebase_memory check   # pinned codebase-memory-mcp v0.12.1, sha256-verified
+uv run python -m bench.drivers.graphify                # isolated venv with graphifyy[mcp]==0.9.126
 uv run pytest; uv run ruff check .; uv run mypy
 ```
 
-The models come from `%USERPROFILE%\.omni-graph\models`, or from `OMNI_MODELS_DIR` if it is set. The dense baseline loads the same `bge-small-en-v1.5` quantized ONNX file through `omni.models.embedder`.
+Agent studies (2, 2t, 3b, 3c, 5) also need the Claude Code CLI (`claude`) signed in to a Claude subscription. Study 5
+arm 3 needs the Antigravity CLI (`agy`) signed in with Google OAuth. No API key is used or accepted (see
+Transparency).
 
-## Run
+## Reproduce
 
-```powershell
-uv run python -m bench.run --dataset swe_lite --drivers bm25,dense,codebase_memory,omnigraph_brief,omnigraph_search --limit 50 --seed 42
-uv run python -m bench.run --dataset swe_lite --report                # LocAgent gold (edit_functions)
-uv run python -m bench.run --dataset swe_lite --report --gold patch   # our Tree-sitter patch gold
-```
+Each command resumes: rows already in the output file are skipped. Commits and versions are in
+[PAPER_INDEX.md](PAPER_INDEX.md).
 
-- **Resumable output:** results go to `results/<dataset>/<driver>.jsonl`, one row per instance. A rerun skips any `instance_id` already present. To retry an instance, delete its row.
-- **Sampling:** `--limit N --seed S` draws a proportional sample stratified by repo. `--instances id1,id2` selects instances explicitly.
-- **Timeouts:** `--timeout-index 600` and `--timeout-query 60` apply per call. Each driver runs in a worker subprocess that is killed when a call times out. A query timeout restarts the worker and re-indexes. Index or query failures are recorded as `error` rows with empty predictions, so they score as misses, as in LocAgent.
-- **Infra failures:** a failed clone or checkout is logged to `infra_errors.jsonl` and writes no rows, so the next run retries it.
-
-## Leakage controls
-
-- A mirror cache is kept per repo in `.cache/repos/<owner>__<name>.git`.
-- Each `(repo, base_commit)` group is checked out once into a fresh repo under `.cache/checkouts/`. That repo borrows the mirror's objects through `objects/info/alternates`, and `HEAD` is its only ref. The checkout is detached at `base_commit` and verified with `rev-parse HEAD`. It is deleted after the group finishes.
-- A plain `git worktree` was not used because it shares the mirror's refs: `git log --all` would show commits after `base_commit`.
-- Drivers receive only `problem_statement`. `test_patch` and `hints_text` are never loaded.
-
-## Gold truth
-
-- **`official` (default):** the dataset's `edit_functions`, transformed exactly as in LocAgent's `evaluation/eval_metric.py` `cal_metrics_w_dataset`:
-  - file = the part before `:`
-  - module = `file:FirstComponent`
-  - function = `file:Qualified.name`, with `.__init__` stripped
-- **`patch`:** computed from the gold `patch` (`results/<dataset>/gold.jsonl`):
-  - Removed lines, plus pure insertions, are mapped to the innermost function or class in the file at `base_commit`, parsed with Tree-sitter. A pure insertion is placed where both neighbouring old lines fall inside the same definition.
-  - Nested functions count toward their outer function. Only class bodies are descended into.
-  - Files: modified `.py`/`.pyx`/`.pxd`/`.pyi` files that are not tests.
-
-## Metrics (`bench/metrics.py`)
-
-- **`Acc@k`: LocAgent's definition (strict).** Scores 1 when the hits in the top-k equal `min(|gold|, k)`. In practice, with 2 gold files, `Acc@1` needs only one of them at rank 1, and `Acc@5` needs both in the top 5.
-- **`Hit@k`: the lenient variant.** At least one gold item in the top-k.
-- **`Recall@k`:** hits@k / `min(|gold|, max(cap, k))`, where `cap` is LocAgent's default `max_k` for the level (file 5, module and function 10). This matches LocAgent exactly for k ≤ cap. LocAgent itself does not report `Recall@20`.
-- **`MRR`:** function-level, over the top 20. LocAgent does not report it.
-- **Instances with an empty gold list are skipped at that level**, as in LocAgent.
-- **Efficiency:**
-  - index seconds and peak RAM per `(repo, commit)` group. Peak RAM is the worker plus its children; on Windows it is the peak working set, elsewhere current RSS.
-  - query latency p50/p95/p99
-  - LLM tokens for indexing and queries (0 for every driver)
-
-## Drivers
-
-| Driver | What it does |
+| Study | Command |
 |---|---|
-| `bm25` | `rank-bm25` over files (path + content) and Tree-sitter symbols (path + name + body), with identifier-split tokens |
-| `dense` | 20-line chunks with no overlap (~200 BGE tokens each), `bge-small-en-v1.5` (the same quantized ONNX file as OmniGraph), batch=1 (2x faster than batch=8 on CPU), cosine top-k. Files rank by best chunk; symbols are the ones overlapping ranked chunks |
-| `codebase_memory` | `codebase-memory-mcp` v0.12.1 over stdio JSON-RPC: `index_repository` (default `full` mode), then `search_graph` with `query=<problem statement>`, which is BM25 (`format=json`). HOME and cache dirs are isolated per group |
-| `graphify` | `graphifyy` 0.9.126 in its own venv: `extract --code-only` (local Tree-sitter AST, no LLM backend, no keys, dead HTTP proxy) into a temp dir, then `query_graph` over its stdio MCP server (`token_budget` 20,000). Files in the order of its `NODE` lines; symbols are the innermost definition at each node's `src`/`loc` |
-| `omnigraph_brief` | `omni_brief(query, intent="debug")` in a temp `OMNI_HOME`; files and symbols come from `items` |
-| `omnigraph_search` | `omni_search(query, limit=20)`, the raw ranking without the brief's budget packing |
+| 1 | `uv run python -m bench.run --dataset swe_lite --exclude results\swe_lite\dev_split.txt --report`; full list in the report's reproduction section |
+| 1d | `uv run python -m bench.run --dataset swe_lite --limit 50 --seed 42` |
+| 2 | `uv run python -m bench.arena --conditions C0,C1,C2,C3,C6 --model sonnet --out results\arena\swe_lite_track1.jsonl`, then `uv run python -m bench.arena_report --out results\arena\swe_lite_track1.jsonl` |
+| 2t | see `results/trust_probe/` report |
+| 3a | `uv run python -m bench.polyglot_arena index`, then `... audit` |
+| 3b | `uv run python -m bench.polyglot_arena run`, then `... report` |
+| 3c | `uv run python -m bench.realworld_arena run`; `uv run python -m bench.arch_arena run --conditions C6`, then `... report` |
+| 4 | `uv run python -m bench.code_stale` |
+| 5 | `uv run python -m bench.paper_arena --harness agy --model gemini-4-hydrogen-medium --conditions C0,C3,C6 --cases case1,case2,case3 --repeats 3 --out results/paper_matrix/runs.jsonl` (then `--harness claude --model haiku`, `--model sonnet`), then `uv run python -m bench.paper_report --out results/paper_matrix/runs.jsonl --md results/paper_matrix/report.md` |
 
-OmniGraph's input schema caps queries at 8000 characters (2000 before v1.3), so longer problem statements are truncated for both OmniGraph modes. Truncated queries are flagged as `query_extra.query_truncated`.
+Study 1's report is [`reports/EXP1_SWE_LITE_REPORT.md`](reports/EXP1_SWE_LITE_REPORT.md). The report commands (`bench.arena_report`, `bench.paper_report`, `bench.run --report`) rebuild the published tables
+from the committed rows without any model call.
 
-## Statistics
+## Transparency
 
-`--report` also writes `stats_<gold>.md` and `stats_<gold>.json` (`bench/stats.py`, PREREGISTRATION section 5): the scoreboard with post-hoc `(tests-dropped)` baseline rows, paired bootstrap 95% CIs (10,000 resamples, seed 42), exact McNemar for `Acc@k`, Wilcoxon signed-rank for `Recall@10`/`MRR`, and Holm over the primary family. To combine results folders, run `python -m bench.stats --dataset swe_lite --rows label=path.jsonl ...` (labels starting with `omnigraph` are treatments).
+- **Billing.** Every agent run used a flat-rate subscription: Claude Code on a Claude subscription and Antigravity on
+  Google OAuth. The harnesses strip `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`,
+  `VERTEX_API_KEY`, `CLAUDECODE` and `CLAUDE_CODE_ENTRYPOINT` from every child process and assert they are absent;
+  Claude rows record `apiKeySource: none`. Dollar figures in the rows are Claude Code's list-price estimates, not
+  charges.
+- **Frozen preregistrations.** Each `PREREGISTRATION*.md` is frozen at the commit listed in
+  [PAPER_INDEX.md](PAPER_INDEX.md). Later changes are dated addenda appended to the file or deviations disclosed in
+  the reports.
+- **Disclosed correction (study 5).** Row `runs-claude-haiku-case2-C0-r3` was misparsed: Claude Code emitted two
+  `result` events after a backgrounded Bash task and the harness read only the last. Commit `8258ae6` re-derived its
+  token and turn counts from its committed stream with the Addendum 3 parser and kept the original values under
+  `superseded` in the row. Both versions of the affected comparison are in [PAPER_INDEX.md](PAPER_INDEX.md).
+- **Raw data.** Agent transcripts (`results/**/streams/`) and patches (`results/**/patches/`) are committed unedited.
+  They contain absolute paths of the machine that ran them (the Windows user folder holding the temporary
+  workspaces), and the public e-mail addresses of upstream maintainers where an agent printed git history; they
+  contain no credentials.
 
-## Smoke audit
+## Layout
 
-`python -m bench.audit --dataset <ds> --instances <ids>` runs these checks against the results folder: gold agreement, path normalization against `git ls-tree` at `base_commit`, driver health, query-length flags, leakage and duplicate rows. It also prints index and query timing for each `(repo, commit)` group.
+| Path | Contents |
+|---|---|
+| `bench/` | Harnesses, drivers, graders, statistics and report builders |
+| `results/` | Raw rows (`*.jsonl`), transcripts, patches and generated reports, one folder per study |
+| `reports/` | Study 1 report and charts |
+| `tests/` | Harness tests (`uv run pytest`) |
+
+## Study 1 harness details
+
+- **Datasets.** `swe_lite` is `czlll/SWE-bench_Lite` (`test`, 274 rows: LocAgent's filtered Lite) and `loc_bench` is
+  `czlll/Loc-Bench_V1` (`test`, 560 rows). The first run pins each dataset's HF commit in
+  `results/<dataset>/dataset_revision.txt`; later runs load exactly that revision.
+- **Leakage controls.** Each `(repo, base_commit)` group is checked out into a fresh repository that borrows a mirror's
+  objects through `objects/info/alternates`, with `HEAD` as its only ref, so no later commit is reachable. Drivers
+  receive only `problem_statement`; `test_patch` and `hints_text` are never loaded.
+- **Gold.** `official` is the dataset's `edit_functions`, transformed as in LocAgent's `cal_metrics_w_dataset`; `patch`
+  maps the gold patch's removed lines and pure insertions to the innermost function or class at `base_commit`.
+- **Metrics** (`bench/metrics.py`). `Acc@k` is LocAgent's strict definition, `Hit@k` the lenient one, `Recall@k` uses
+  LocAgent's denominator, and `MRR` is function-level over the top 20. Efficiency: index seconds, peak RAM, query
+  latency percentiles and LLM tokens (0 for every driver).
+- **Drivers.** `bm25`, `dense` (`bge-small-en-v1.5`, the same quantized ONNX file as OmniGraph), `codebase_memory`
+  (codebase-memory-mcp v0.12.1), `graphify` (graphifyy 0.9.126, no LLM backend), `omnigraph_brief` and
+  `omnigraph_search`. All run locally with zero LLM calls, each in a worker process killed on timeout.
+- **Statistics** (`bench/stats.py`). Paired bootstrap 95% CIs (10,000 resamples, seed 42), exact McNemar for
+  `Acc@k`, Wilcoxon signed-rank for `Recall@10` and `MRR`, Holm over the primary family.
+
+## License
+
+[MIT](LICENSE).

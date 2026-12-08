@@ -6,7 +6,6 @@ from bench.dataset import Gold, strip_init, unique
 
 ACC_K = {"file": (1, 3, 5, 10), "module": (5, 10), "function": (5, 10)}
 RECALL_K = {"file": (), "module": (), "function": (10, 20)}
-# LocAgent's recall denominator is min(|gold|, max_k) where max_k is the largest k of its default list per level
 LOCAGENT_MAX_K = {"file": 5, "module": 10, "function": 10}
 
 

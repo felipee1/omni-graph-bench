@@ -19,7 +19,6 @@ VERSION = "0.9.126"
 VENV = CACHE / "tools" / "graphify-venv"
 SCRIPTS = VENV / ("Scripts" if sys.platform == "win32" else "bin")
 EXE = ".exe" if sys.platform == "win32" else ""
-# query_graph renders ~3 chars per token; 20k tokens keeps far more than top_k files before the budget cut
 TOKEN_BUDGET = 20_000
 NODE = re.compile(r"^NODE .*? \[src=(?P<src>[^ \]]*) loc=L?(?P<line>\d*)", re.MULTILINE)
 SECRET = re.compile(r"API_KEY|TOKEN|SECRET|^AWS_|^AZURE_|^OLLAMA_|^GOOGLE_APPLICATION")
@@ -29,7 +28,6 @@ def offline_env(home: Path) -> dict[str, str]:
     env = {k: v for k, v in isolated_env(home).items() if not SECRET.search(k.upper())}
     env.pop("NO_PROXY", None)
     env.pop("no_proxy", None)
-    # zero-LLM guard: no backend, no keys, and any HTTP client is pointed at a dead proxy
     env |= {"GRAPHIFY_BACKEND": "none", "GRAPHIFY_QUERY_LOG_DISABLE": "1",
             "HTTP_PROXY": "http://127.0.0.1:9", "HTTPS_PROXY": "http://127.0.0.1:9"}
     return env
@@ -41,7 +39,6 @@ def run_peak(command: list[str], env: dict[str, str], log: Path, timeout: float 
         peaks: dict[int, float] = {}
         deadline = time.perf_counter() + timeout
         while proc.poll() is None:
-            # venv python.exe on Windows is a redirector, so the real interpreter and its AST workers are descendants
             try:
                 members = [proc, *proc.children(recursive=True)]
             except psutil.Error:
@@ -58,7 +55,6 @@ def run_peak(command: list[str], env: dict[str, str], log: Path, timeout: float 
                 except psutil.Error:
                     pass
             time.sleep(0.1)
-    # shortcut: sums each process's peak even if they peaked at different moments, an upper bound on the true joint peak
     return int(proc.returncode), sum(peaks.values())
 
 
@@ -68,7 +64,6 @@ def ranked(text: str, repo_dir: Path) -> tuple[list[str], list[str]]:
     defs: dict[str, list[Definition]] = {}
     for match in NODE.finditer(text):
         path = match["src"].replace("\\", "/")
-        # drops concept/doc nodes with no file and synthetic sources that do not exist in the checkout
         if not path or not (repo_dir / path).is_file():
             continue
         if path not in files:
@@ -101,7 +96,6 @@ class GraphifyDriver:
             raise RuntimeError(f"graphify extract exited {code}: {log[-800:]}")
         self.client = McpClient([str(SCRIPTS / f"python{EXE}"), "-m", "graphify.serve", str(graph)], env)
         self.repo_dir = repo_dir
-        # graphify builds its trigram and node caches on the first query; count that one-time build as indexing
         self.client.tool("query_graph", {"question": "index warm up", "token_budget": 50})
         seconds = time.perf_counter() - start
         data = json.loads(graph.read_text(encoding="utf-8"))

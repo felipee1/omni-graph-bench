@@ -71,7 +71,6 @@ class PatchReader:
         self.hunks = 0
 
     def flush(self) -> None:
-        # a pure insertion sits between old lines start-1 and start; replacements are covered by their removed lines
         if self.block == {"+"}:
             self.files[-1].insertions.append((self.start - 1, self.start))
         self.block = set()

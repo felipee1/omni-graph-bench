@@ -17,7 +17,6 @@ from bench.drivers import Driver, make
 
 def peak_mb(process: psutil.Process) -> float:
     info = process.memory_info()
-    # shortcut: peak working set is Windows-only; elsewhere this is current RSS, so sample right after indexing
     return float(getattr(info, "peak_wset", info.rss)) / 2**20
 
 
@@ -33,7 +32,6 @@ def tree_peak_mb() -> float:
 def handle(driver: Driver, request: dict[str, Any]) -> dict[str, Any]:
     if request["op"] == "index":
         stats = driver.index(Path(request["repo_dir"]), request["cache_key"], bool(request.get("use_cache", True)))
-        # a driver that ran a finished subprocess (graphify extract) reports that peak itself
         stats.peak_rss_mb = max(stats.peak_rss_mb, tree_peak_mb())
         return asdict(stats)
     if request["op"] == "query":

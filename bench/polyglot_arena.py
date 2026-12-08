@@ -55,7 +55,6 @@ LANGS = {".go": "Go", ".java": "Java", ".kt": "Kotlin", ".cs": "C#", ".cpp": "C+
 CBM_SYMBOLS = {"Function", "Method", "Class", "Struct", "Interface", "Type", "Enum"}
 FUZZY = {"SIMILAR_TO", "SEMANTICALLY_RELATED"}
 GENERATED = ("_pb2", "genproto/", "/protos/", ".pb.", "/build/generated/")
-# reference consumers from `git grep` of the call sites (generated stubs, docs, dashboards and the RN app excluded)
 IMPACT_TRUTH = {
     "grpc:oteldemo.CartService/GetCart": ("cart (C#)", ["checkout (Go) main.go:528", "frontend (TS) gateways/rpc/Cart.gateway.ts:14"]),
     "grpc:oteldemo.ProductCatalogService/GetProduct": ("product-catalog (Go)",
@@ -80,7 +79,6 @@ def clone() -> Path:
 
 
 def index_all(only: list[str]) -> dict[str, Any]:
-    # omni first: graphify writes graphify-out/ into the checkout, which the other indexers must not see
     clone()
     found: dict[str, Any] = {"repo": REPO, "tag": TAG, "sha": SHA, "llm_tokens": 0}
     if only and INDEX.exists():
@@ -149,9 +147,13 @@ def audit_omni(index: Path = INDEX) -> dict[str, Any]:
     return {"symbols": symbols, "langs": langs, "contracts": contracts, "sides": sides, "code_cross": cross}
 
 
+def cbm_project() -> str:
+    return re.sub(r"[\\/]+", "-", str(WS).replace(":", "")).strip("-")
+
+
 def cbm(tool: str, args: dict[str, Any]) -> dict[str, Any]:
     env = isolated_env(STATE / "C1")
-    project = "C-Users-felipe-omni-graph-bench-.cache-polyglot-opentelemetry-demo"
+    project = cbm_project()
     found: dict[str, Any] = {}
     cursor: str | None = None
     while True:
@@ -218,7 +220,7 @@ def impacts() -> list[dict[str, Any]]:
 
 def cbm_traces() -> list[tuple[str, str]]:
     found = []
-    prefix = "C-Users-felipe-omni-graph-bench-.cache-polyglot-opentelemetry-demo."
+    prefix = cbm_project() + "."
     for name in (prefix + "src.cart.src.services.CartService.CartService.GetCart", "__grpc__CartService/GetCart",
                  prefix + "src.product-catalog.main.productCatalog.GetProduct", "__grpc__ProductCatalogService/GetProduct"):
         try:
@@ -337,7 +339,6 @@ End your final response with one fenced JSON block. Services are folder names un
 {{"services": ["service"], "files": ["repo/relative/path"], "functions": ["repo/relative/path:Class.method_or_func"]}}
 ```
 """
-# `(cs *checkout).Name`, `(*checkout).Name` and `(checkout).Name` are Go receivers: same as `checkout.Name`
 GO_RECEIVER = re.compile(r"^\(\s*(?:\w+\s+)?\*?\s*(\w+)\s*\)\.")
 PATH_NAME = re.compile(r"^(.+?\.[A-Za-z]\w*):(.+)$")
 METRICS = ("service", "file", "func")
@@ -362,8 +363,6 @@ def function_key(entry: str, workspace: str = "") -> tuple[str, str]:
 
 
 def resolve(key: tuple[str, str], pool: list[tuple[str, str]]) -> tuple[str, str] | None:
-    # exact path:name first; else a wildcard entry for the file; else the one entry in that file with the same last name part
-    # (so `getCart`, `CartGateway.getCart` and `Foo.getCart` all match `CartGateway.getCart`), never when two share it
     same = [g for g in pool if g[0] == key[0]]
     if key in same:
         return key
@@ -463,7 +462,6 @@ def attempt_one(task: dict[str, Any], condition: str, args: argparse.Namespace) 
     root = RUNS / task["id"]
     try:
         with checkout(SLUG, SHA, root / condition) as workspace:
-            # the repo's own CLAUDE.md (`@AGENTS.md`) goes for every condition, so C0 does not read a file C1-C3 lose
             (workspace / "CLAUDE.md").unlink(missing_ok=True)
             state = root / f"{condition}-state"
             state.mkdir(parents=True, exist_ok=True)
@@ -490,7 +488,6 @@ def run_phase2(args: argparse.Namespace) -> None:
     pending = sum(1 for t in tasks for c in conditions if (t["id"], c) not in done)
     print(f"{pending} runs pending over {len(tasks)} tasks -> {args.out}", flush=True)
     for task in tasks:
-        # per-task shuffled condition order, so prompt-cache warmth does not favour one condition
         for condition in sorted(conditions, key=lambda c: sha256(f"{args.seed}:{task['id']}:{c}")):
             if (task["id"], condition) in done or LIMITED.is_set():
                 continue

@@ -157,7 +157,6 @@ class CodebaseMemoryDriver:
         symbols: list[str] = []
         for row in rows:
             path = str(row.get("file") or "").replace("\\", "/")
-            # drops synthetic entries such as '<python-builtins>' that have no file in the repo
             if not path or not (self.repo_dir / path).is_file():
                 continue
             if path not in files:

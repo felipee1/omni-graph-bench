@@ -22,13 +22,11 @@ SVG_STYLE = ("<style>text{font:12px system-ui,sans-serif;fill:#191919}.muted{fil
              ".bg{fill:#ffffff}@media (prefers-color-scheme: dark){text{fill:#efefef}.muted{fill:#9c9c9c}"
              ".grid{stroke:#3a3a3a}.bg{fill:#191919}}</style>")
 
-# published on all 274 LocAgent-filtered Lite instances (our blind set is 224 of them); arXiv 2503.09089 Tables 4 and 5
 LOCAGENT = [("LocAgent, Claude-3.5", "77.74 | 91.97 | 94.16 | 86.50 | 87.59 | 73.36 | 77.37", "$0.66"),
             ("LocAgent, Qwen2.5-32B (fine-tuned)", "75.91 | 90.51 | 92.70 | 85.77 | 87.23 | 71.90 | 77.01", "$0.09"),
             ("LocAgent, Qwen2.5-7B (fine-tuned)", "70.80 | 84.67 | 88.32 | 81.02 | 82.85 | 64.23 | 71.53", "$0.05"),
             ("CodeRankEmbed (retrieval, as reported by LocAgent)", "52.55 | 77.74 | 84.67 | 71.90 | 78.83 | 51.82 | 58.76", "$0"),
             ("BM25 (as reported by LocAgent)", "38.69 | 51.82 | 61.68 | 45.26 | 52.92 | 31.75 | 36.86", "$0")]
-# arXiv 2410.14684 Tables 2 and 3: edit-location coverage of generated patches on SWE-bench Lite (300), not Acc@k
 REPOGRAPH = [("Agentless + RepoGraph, GPT-4o", "74.3", "54.0", "$0.39"), ("Agentless, GPT-4o", "68.7", "51.0", "$0.34"),
              ("SWE-agent + RepoGraph, GPT-4o", "67.3", "49.3", "$2.69")]
 

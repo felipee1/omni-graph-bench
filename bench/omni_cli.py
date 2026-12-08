@@ -5,7 +5,6 @@ from pathlib import Path
 
 from omni.client import call_daemon, tool_text
 
-# same daemon route and output formatting as the MCP proxy (omni.mcp.call_tool), so C6 sees exactly what C3 sees
 COMMANDS = {"brief": ("omni_brief", "query"), "search": ("omni_search", "query"), "impact": ("omni_impact", "target"),
             "read-symbol": ("omni_read_symbol", "id")}
 

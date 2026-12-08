@@ -10,12 +10,10 @@ from bench.drivers.codebase_memory import CodebaseMemoryDriver
 from bench.repos import checkout
 from bench.worker import tree_peak_mb
 
-# the largest blind-set commits of the smallest and largest repo
 TARGETS = [("psf/requests", "a0df2cbb10419037d11d04352b3175405ab52941"), ("sympy/sympy", "514579c655bf22e2af14f0743376ae1d7befe345")]
 
 
 def watch(stop: threading.Event, peaks: dict[int, tuple[str, float]]) -> None:
-    # codebase-memory-mcp indexes in a short-lived child process, so its peak is sampled while it is alive
     while not stop.is_set():
         for child in psutil.Process().children(recursive=True):
             try:
@@ -28,7 +26,8 @@ def watch(stop: threading.Event, peaks: dict[int, tuple[str, float]]) -> None:
 
 def measure(repo: str, sha: str) -> dict[str, object]:
     with checkout(repo, sha) as repo_dir:
-        driver, stop, peaks = CodebaseMemoryDriver(), threading.Event(), {}
+        driver, stop = CodebaseMemoryDriver(), threading.Event()
+        peaks: dict[int, tuple[str, float]] = {}
         thread = threading.Thread(target=watch, args=(stop, peaks))
         thread.start()
         stats = driver.index(Path(repo_dir), f"{repo.replace('/', '__')}@{sha[:12]}")

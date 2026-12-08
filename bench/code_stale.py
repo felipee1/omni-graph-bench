@@ -1,5 +1,3 @@
-"""Experiment 4, Code-STALE: AST-anchored knowledge staleness on 50 real commits (PREREGISTRATION_CODE_STALE.md)."""
-
 from __future__ import annotations
 
 import argparse
@@ -43,8 +41,9 @@ def symbols(source: str) -> dict[str, tuple[str, str]] | None:
     found: dict[str, tuple[str, str]] = {}
 
     def record(node: ast.FunctionDef | ast.AsyncFunctionDef, name: str) -> None:
-        body = node.body[1:] if node.body and isinstance(node.body[0], ast.Expr) and isinstance(
-            getattr(node.body[0], "value", None), ast.Constant) and isinstance(node.body[0].value.value, str) else node.body
+        first = node.body[0] if node.body else None
+        docstring = isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str)
+        body = node.body[1:] if docstring else node.body
         clone = type(node)(**{**{f: getattr(node, f) for f in node._fields}, "body": body or [ast.Pass()]})
         found[name] = (ast.dump(clone, annotate_fields=False), ast.get_source_segment(source, node) or "")
 
@@ -134,7 +133,7 @@ class Omni:
         self.service = Service(self.home)
 
     def project(self, case: dict[str, Any]) -> Path:
-        return self.base / "repos" / case["case"]
+        return self.base / "repos" / str(case["case"])
 
     def place(self, case: dict[str, Any], sha: str) -> None:
         target = self.project(case) / case["file"]

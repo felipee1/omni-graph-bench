@@ -36,7 +36,6 @@ def walk(node: Node, prefix: str, found: list[Definition]) -> None:
         name = prefix + (name_node.text or b"").decode("utf-8", "replace") if name_node else prefix
         found.append(Definition(name, DEFINITIONS[target.type], child.start_point[0] + 1, child.end_point[0] + 1))
         body = target.child_by_field_name("body")
-        # LocAgent granularity: nested functions belong to their outer function; only class bodies are descended
         if target.type == "class_definition" and body is not None:
             walk(body, name + ".", found)
 

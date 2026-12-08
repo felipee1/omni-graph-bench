@@ -21,13 +21,12 @@ from bench.repos import checkout, git, remove
 from bench.run import omni_commit
 
 OUT = RESULTS / "paper_matrix"
-PINNED = "382ae16f7af9c1ae89edbbc1cc11533cf986027f"  # omni-graph-v2 tag v1.4.1
+PINNED = "382ae16f7af9c1ae89edbbc1cc11533cf986027f"
 RUNS = CACHE / "paper"
 STRIPPED = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "GEMINI_API_KEY", "GOOGLE_API_KEY", "VERTEX_API_KEY", "CLAUDECODE",
             "CLAUDE_CODE_ENTRYPOINT")
 SCRIPTS = Path(sys.executable).parent
 OMNI = SCRIPTS / ("omni.exe" if os.name == "nt" else "omni")
-# the realworld list minus Skill: Claude Code only offers .claude/skills/ through the Skill tool; same list in every condition
 DISALLOWED = ",".join(t for t in REALWORLD_DISALLOWED.split(",") if t != "Skill")
 C3_DIRECTIVE = (INSTRUCTIONS / "C3.md").read_bytes().decode("utf-8")
 C6_CLAUDE_POINTER = ('Before grepping or reading files broadly, invoke the omnigraph skill (or run omni brief "<task>" --intent edit) '
@@ -64,7 +63,6 @@ def setup(harness: str, condition: str, case: str, workspace: Path, state: Path,
           run_id: str) -> tuple[Mount, str, dict[str, Any], dict[str, str]]:
     for name in REPO_AGENT_FILES:
         (workspace / name).unlink(missing_ok=True)
-    # C3 and C6 share one indexing path (the realworld C3 mount, incl. the case 3 stale claim); C0 gets no index
     mount, base, extra = prepare(case, "C0" if condition == "C0" else "C3", workspace, state)
     os.environ.pop("OMNI_HOME", None)
     with (workspace / ".git" / "info" / "exclude").open("a", encoding="utf-8") as handle:
@@ -72,7 +70,6 @@ def setup(harness: str, condition: str, case: str, workspace: Path, state: Path,
     assert_clean(workspace)
     env: dict[str, str] = {}
     if condition != "C0":
-        # warm the daemon for C3 and C6 alike, so neither pays model loading inside the timed run
         home = mount.servers["omni"]["env"]["OMNI_HOME"]
         omni(["search", "shipping"], workspace, clean_env({"OMNI_HOME": home, "OMNI_SESSION": f"{run_id}-warm"}))
     if condition == "C6":
@@ -85,7 +82,6 @@ def setup(harness: str, condition: str, case: str, workspace: Path, state: Path,
         wrote = [p for p in (".mcp.json", ".cursor/mcp.json") if (workspace / p).exists()]
         assert not wrote, f"omni setup wrote MCP files: {wrote}"
         if harness == "claude":
-            # addendum 2026-12-08: haiku ignored the passive skill (SMOKE.md); a 1-line pointer, as C3 has its always-loaded CLAUDE.md
             (workspace / "CLAUDE.md").write_bytes(C6_CLAUDE_POINTER.encode("utf-8"))
         extra["rules_file_sha256"] = sha256(C6_CLAUDE_POINTER) if harness == "claude" else None
     if condition == "C3":
@@ -118,7 +114,6 @@ TOKEN_PARTS = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "
 
 
 def result_totals(out: str, base: dict[str, Any]) -> dict[str, Any]:
-    # a backgrounded Bash task makes Claude Code emit one result event per resumed turn; each covers only its own segment
     results = [e for e in events(out) if e.get("type") == "result"]
     parts = {k: sum(int((e.get("usage") or {}).get(k, 0) or 0) for e in results) for k in TOKEN_PARTS}
     return parts | {"total_tokens": sum(parts.values()),
@@ -156,7 +151,6 @@ def run_claude(workspace: Path, condition: str, mount: Mount, state: Path, env: 
 def run_agy(workspace: Path, condition: str, mount: Mount, state: Path, env: dict[str, str], prompt: str, model: str, timeout: int,
             run_id: str) -> tuple[dict[str, Any], str, str] | None:
     assert not GLOBAL_AGY_SKILL.exists(), f"global skill {GLOBAL_AGY_SKILL} would leak into every agy run"
-    # a fresh profile per run: agy then loads no global GEMINI.md, skills, plugins or mcp_config.json (subscription OAuth still works)
     home = state / "agy-home"
     home.mkdir(parents=True, exist_ok=True)
     out, err, code, timed_out, seconds = agy_stream.run_agy(workspace, prompt, model, timeout,
@@ -174,7 +168,6 @@ def run_agy(workspace: Path, condition: str, mount: Mount, state: Path, env: dic
 
 
 def cleanup(root: Path) -> None:
-    # agents may run npm install: node_modules paths exceed MAX_PATH, so delete through the extended-length prefix
     try:
         remove(Path("\\\\?\\" + str(root.resolve())) if os.name == "nt" else root)
     except OSError as error:

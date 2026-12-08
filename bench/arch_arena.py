@@ -35,7 +35,7 @@ OUT = Path(__file__).resolve().parents[1] / "results" / "realworld" / "arch_exp"
 COMMITTED = OUT.parent / "realworld.jsonl"
 C3_DIRECTIVE, C6_SKILL = HERE / "realworld_instructions" / "C3.md", HERE / "arch_instructions" / "C6.md"
 TASK = PROMPTS["case2"]
-SCOUT_TOOLS = arena.DISALLOWED  # the builders' list plus Edit, MultiEdit and Write: the scout cannot edit through tools
+SCOUT_TOOLS = arena.DISALLOWED
 GENERATED = re.compile(r"genproto/|\.pb\.(go|cc|h)$|_pb2(_grpc)?\.py$|protos/demo\.ts$")
 SCOUT = """Investigate the change below in the repository checked out in the current working directory. Do not edit, create or delete any files: only find what must change. Another engineer will implement it from your plan.
 
@@ -264,7 +264,8 @@ def run(args: argparse.Namespace) -> None:
 
 
 def first_turn(condition: str) -> int | None:
-    folder = Path.home() / ".claude" / "projects" / f"C--Users-felipe-omni-graph-bench--cache-realworld-case2-{condition}-opentelemetry-demo"
+    workspace = RUNS / f"case2-{condition}" / "opentelemetry-demo"
+    folder = Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9-]", "-", str(workspace))
     for file in sorted(folder.glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True):
         for line in file.read_text(encoding="utf-8").splitlines():
             event = json.loads(line)

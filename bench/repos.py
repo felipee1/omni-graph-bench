@@ -70,13 +70,11 @@ def remove(path: Path) -> None:
 @contextmanager
 def checkout(repo: str, sha: str, parent: Path | None = None) -> Iterator[Path]:
     source = mirror(repo, sha)
-    # the folder name becomes OmniGraph's project name: keep it the same across commits so embed calls repeat exactly
     target = (parent or CHECKOUTS / sha[:12]) / repo.split("/")[-1]
     remove(target.parent)
     target.mkdir(parents=True)
     try:
         git("init", "--quiet", str(target))
-        # a fresh repo borrowing the mirror's objects: HEAD is the only ref, so future commits are unreachable
         (target / ".git" / "objects" / "info" / "alternates").write_bytes(((source / "objects").as_posix() + "\n").encode())
         git("-C", str(target), "config", "core.longpaths", "true")
         git("-C", str(target), "config", "core.autocrlf", "false")

@@ -1,7 +1,7 @@
 [project]
 name = "omni-graph-bench"
 version = "0.1.0"
-description = "Code localization benchmark: OmniGraph vs BM25, dense RAG and codebase-memory-mcp on SWE-bench Lite and Loc-Bench."
+description = "Reproducibility artifact for the OmniGraph paper: retrieval, agent arena, polyglot, Code-STALE and cross-harness studies."
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "datasets>=3.0",
