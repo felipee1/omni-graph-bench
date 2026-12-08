@@ -114,6 +114,19 @@ def bash_commands(stdout: str) -> list[tuple[int, str]]:
     return found
 
 
+TOKEN_PARTS = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+
+
+def result_totals(out: str, base: dict[str, Any]) -> dict[str, Any]:
+    # a backgrounded Bash task makes Claude Code emit one result event per resumed turn; each covers only its own segment
+    results = [e for e in events(out) if e.get("type") == "result"]
+    parts = {k: sum(int((e.get("usage") or {}).get(k, 0) or 0) for e in results) for k in TOKEN_PARTS}
+    return parts | {"total_tokens": sum(parts.values()),
+                    "non_cached_tokens": parts["input_tokens"] + parts["output_tokens"] + parts["cache_creation_input_tokens"],
+                    "turns": sum(int(e.get("num_turns") or 0) for e in results) or base["iterations"],
+                    "result_events": len(results)}
+
+
 def run_claude(workspace: Path, condition: str, mount: Mount, state: Path, env: dict[str, str], prompt: str, model: str, timeout: int,
                run_id: str) -> tuple[dict[str, Any], str, str] | None:
     config = workspace.parent.parent / f"{run_id}-mcp.json"
@@ -129,10 +142,8 @@ def run_claude(workspace: Path, condition: str, mount: Mount, state: Path, env: 
     skill = [t for t, c in calls if (c.startswith("Skill\t") and "omnigraph" in c) or agy_stream.SKILL_FILE.search(c)]
     init = next((e for e in events(out) if e.get("type") == "system" and e.get("subtype") == "init"), {})
     raw = next((e.get("usage") for e in events(out) if e.get("type") == "result"), None)
-    row = {k: base[k] for k in ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens",
-                                "total_tokens", "non_cached_tokens", "model_reported", "turn_context_tokens", "initial_context_tokens",
-                                "is_error")}
-    return {**row, "usage_raw": raw, "turns": base["iterations"], "api_turns": base["api_turns"], "wall_seconds": seconds,
+    row = {k: base[k] for k in ("model_reported", "turn_context_tokens", "initial_context_tokens", "is_error")}
+    return {**row, **result_totals(out, base), "usage_raw": raw, "api_turns": base["api_turns"], "wall_seconds": seconds,
             "timed_out": timed_out, "exit_code": code, "subscription_auth": audit["api_key_source"] == "none",
             "omni_cli_calls": sum(len(agy_stream.OMNI_CMD.findall(json.loads(c).get("command", ""))) for c in commands),
             "mcp_calls": audit["mcp_calls"], "mcp_errors": audit["mcp_errors"], "skill_triggered": bool(skill),

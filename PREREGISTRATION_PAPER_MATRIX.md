@@ -153,3 +153,14 @@ v1.4.0 (`aa6be3a`). v1.4.1 changes only the packaged `omnigraph` `SKILL.md` (tru
 `omni --version`; indexing, retrieval and the MCP server are unchanged. Reason: the skill refinement A/B in
 `results/paper_matrix/SMOKE.md` (smoke v3), run on pilot data only. Every condition of every arm uses this one
 install; the harness refuses any other version or commit and records the installed skill's SHA-256 per C6 run.
+
+## Addendum 3 (2026-12-08, after Arms 3 and 2, before Arm 1)
+
+**Claude token totals sum every `result` event.** When Claude Code backgrounds a long Bash command, it emits one
+`result` event per resumed segment, and each event covers only its own segment. The harness read only the last one.
+From Arm 1 on, `bench.paper_arena.result_totals` sums tokens and `num_turns` over all `result` events and records
+`result_events`. Recomputed from the committed streams, this gives identical values for 26 of the 27 Arm 2 rows. The
+one exception is `runs-claude-haiku-case2-C0-r3` (2 events): recorded as 77,710 total / 2,107 non-cached / 1 turn,
+its stream sums to 1,582,555 / 105,476 / 50. That row stays in `runs.jsonl` as recorded (commit `91a63d6`); whether
+the analysis uses the re-derived values is decided and reported separately, with both versions shown. agy rows are
+unaffected: their totals come from the step sum, which matched `result.usage` in all 27 Arm 3 rows.
