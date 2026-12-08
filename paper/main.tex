@@ -1,0 +1,464 @@
+\documentclass[sigconf,nonacm]{acmart}% arXiv preprint. For double-blind review, comment out this line and uncomment the next one.
+%\documentclass[sigconf,review,anonymous]{acmart}% double-blind SE submission: hides authors and every \anon{...} below.
+
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xspace}
+
+\newcommand{\omni}{OmniGraph\xspace}
+\newcommand{\cbm}{codebase-memory\xspace}
+\newcommand{\pp}{\,pp\xspace}
+
+\begin{document}
+
+\title{OmniGraph: Local-First Polyglot Code Graphs, AST-Anchored Memory Freshness, and the Tool-Interface Bottleneck for Coding Agents}
+
+\author{Felipe Stefani}
+\affiliation{\institution{Independent researcher}\country{}}
+
+\begin{abstract}
+Coding agents miss consumers in other services, trust notes about code that has since changed, and pay for every tool
+schema their harness loads. We present \omni, a local-first code and knowledge graph (one SQLite file per environment,
+no LLM calls at index time), and five preregistered studies. On 224 blind SWE-bench Lite instances, retrieval alone
+reaches 78.1\% File Acc@5 against 63.4\% for BM25, and 23 of 24 Holm-corrected comparisons are significant; most of
+the file-level lead over BM25 and dense retrieval comes from demoting test files. On opentelemetry-demo, \omni links
+22 provider-to-consumer contracts across gRPC, HTTP and Kafka. On 50 real Python commits, AST anchors flag exactly the
+25 logic changes (F1 1.00; recall $\ge 0.87$ and false-invalidation rate $\le 0.13$ at 95\% confidence), where file
+hashes flag every commit. Agent studies show that the interface matters as much as the index. With Claude Code loading
+MCP schemas up front, MCP servers cost 54\% to 170\% more tokens than no tool on simple single-repository lookups; the
+same index delivered as a CLI skill costs 20\% less than its MCP form, yet still 23\% more than no tool. On 81 runs of
+three implementation tasks, the CLI skill cuts Claude Haiku's mean tokens by 44\% against MCP (95\% CI excludes 0) and
+by 31\% against no tool (CI includes 0; the 22\% non-cached reduction excludes it), while Antigravity, which loads MCP schemas lazily, shows no
+MCP-versus-CLI gap and cuts turns by 22\% to 24\% with either. The CLI skill has the lowest mean cost on the
+cross-service task in all three arms; on a two-service task there is no consistent winner, and on a task answered by a
+16-file runbook folder no tool is cheapest. All data, streams and patches are released.
+\end{abstract}
+
+\begin{CCSXML}
+<ccs2012>
+<concept><concept_id>10011007.10011006.10011073</concept_id><concept_desc>Software and its engineering~Software maintenance tools</concept_desc><concept_significance>500</concept_significance></concept>
+<concept><concept_id>10010147.10010178</concept_id><concept_desc>Computing methodologies~Artificial intelligence</concept_desc><concept_significance>300</concept_significance></concept>
+</ccs2012>
+\end{CCSXML}
+\ccsdesc[500]{Software and its engineering~Software maintenance tools}
+\ccsdesc[300]{Computing methodologies~Artificial intelligence}
+
+\keywords{coding agents, code graphs, code localization, agent memory, staleness, Model Context Protocol, agent skills}
+
+\maketitle
+
+\section{Introduction}
+
+Coding agents such as Claude Code and Antigravity explore a repository through generic tools: grep, file reads and
+shell commands. Three problems follow. \emph{Cross-service blindness}: in a polyglot system the consumers of a gRPC
+method or Kafka topic live in other services and other languages, and a lexical search for the producer's code does not
+name them. \emph{Memory decay}: notes an agent or a team writes about the code (``this function retries three times'')
+outlive the code they describe, and nothing marks them as wrong when the function changes. \emph{Delivery cost}: an
+external tool reaches the agent through an interface, and the interface itself costs tokens. Under the Model Context
+Protocol (MCP)~\cite{mcp2024}, a harness may place every tool schema in the prompt on every turn; an agent skill~\cite{zhang2025skills}
+loads a short manifest and reaches the tool through the shell.
+
+Prior code-graph work measures retrieval quality~\cite{chen2025locagent,ouyang2025repograph}, and prior agent-memory
+work measures conversational recall~\cite{gutierrez2025hipporag2,rasmussen2025zep,chhikara2025mem0}. Few studies
+measure what the agent pays end to end, or whether a note about code is still true. We ask four questions:
+
+\begin{description}
+\item[RQ1 (retrieval and contracts).] Does a local graph index localize the code an issue touches better than lexical,
+dense and graph baselines, and does it link services across languages through their contracts?
+\item[RQ2 (freshness).] Does anchoring a note to a function's syntax tree mark it stale exactly when the function's
+logic changes?
+\item[RQ3 (interface).] For the same index, how do MCP and a CLI skill compare in tokens and turns, and does the
+answer depend on whether the harness loads MCP schemas eagerly or lazily?
+\item[RQ4 (model and task).] How do the effects vary with model scale and with the kind of task?
+\end{description}
+
+\noindent\textbf{Contributions.} (1) \omni v1.4.1, a local-first polyglot code and knowledge graph with calibrated hybrid
+retrieval, Fellegi--Sunter contract linking and AST-anchored claims (Section~\ref{sec:design}). (2) Five preregistered
+studies, from blind retrieval ($n=224$) to an 81-run end-to-end matrix over two harnesses and three models
+(Sections~\ref{sec:method}--\ref{sec:agents}). (3) Evidence that the tool interface is a first-order cost: the same index
+is cheaper as a CLI skill than as eagerly loaded MCP, and the size of the gap depends on harness and model. (4) A full
+artifact: \anon{\texttt{omni-graph} v1.4.1 and \texttt{omni-graph-bench}}, with every raw row, agent stream and patch,
+and a script that regenerates every figure and table in this paper from the committed results.
+
+\section{System Design}
+\label{sec:design}
+
+Figure~\ref{fig:arch} shows the pipeline. Everything runs on the developer's machine; indexing makes no LLM calls.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_architecture.pdf}
+\caption{\omni v1.4.1. Sources are parsed locally into one SQLite graph per environment; a warm daemon serves
+retrieval to the agent through a CLI and an Agent Skill by default, or through an optional MCP server.}
+\label{fig:arch}
+\end{figure*}
+
+\textbf{Storage.} Each environment is one SQLite file in WAL mode with \texttt{STRICT} tables. Nodes (files, symbols,
+document sections, contracts, claims, skills) carry stable IDs and a revision history; every edge keeps the evidence
+that supports it and a Beta trust value. Deleted files tombstone their nodes; IDs are never reused.
+
+\textbf{Extraction.} Tree-sitter~\cite{treesitter} drives every code extractor. Python and TypeScript/JavaScript have
+dedicated extractors; Go, Java, Kotlin, C\#, C++ and Rust share one table-driven extractor with a declarative
+\texttt{LangSpec} per language. Each yields symbols, spans, calls, imports, base types and a comment-insensitive AST
+hash. Markdown, configuration, OpenAPI operations and \texttt{.proto} services are parsed too. Embeddings
+(bge-small-en-v1.5) and the cross-encoder (ms-marco-MiniLM-L-6-v2~\cite{wang2020minilm}) run as INT8 ONNX models on the
+CPU.
+
+\textbf{Contract linking.} HTTP routes and clients, Kafka producers and consumers, and gRPC servers and stubs become
+mentions such as \texttt{grpc:oteldemo.CartService/GetCart} or \texttt{kafka:orders}. A provider and a consumer are
+matched by Fellegi--Sunter log-odds~\cite{fellegi1969} over value, broker, schema, method and naming features, fitted by
+MAP-EM on a labelled set; a link is written at $P \ge 0.80$ and queued for review between 0.40 and 0.80.
+
+\textbf{Retrieval.} A brief fuses exact-name seeds, FTS5 BM25~\cite{robertson2009bm25} and dense
+search~\cite{reimers2019sbert} by reciprocal rank fusion~\cite{cormack2009rrf}. Test files and CI files are demoted unless
+the query asks about them. The top 15 candidates are reranked by the cross-encoder~\cite{nogueira2019passage} on the
+symbol card plus a 300-character body excerpt, calibrated by Platt scaling~\cite{platt1999}, and dropped below a fitted
+relevance threshold, so an out-of-domain question gets an empty brief. Scores are weighted by trust, expanded by
+bounded personalised PageRank by push~\cite{andersen2006,haveliwala2002} (at most 500 pushes), and packed into an
+intent-specific token budget.
+
+\textbf{Knowledge and freshness.} Claims (rules, gotchas, decisions) can be anchored to symbols. When reconciliation
+sees a new AST hash for an anchored symbol, its claims become \texttt{stale}; formatting-only edits keep the hash. New
+claims are checked against existing ones with an NLI cross-encoder~\cite{williams2018mnli,he2023debertav3} in both
+directions, which detects paraphrases, refinements and contradictions. Sleep consolidation works on a snapshot, passes
+every rewrite through six gates (coverage, faithfulness, consistency, grounding, history and size ratio) as a guard
+against self-reinforcing rewrites~\cite{shumailov2024collapse}, and records each batch so that a rollback restores it
+byte for byte.
+
+\textbf{Delivery.} A daemon bound to \texttt{127.0.0.1} keeps the models loaded and requires a per-session token. The
+default interface is the \texttt{omni} CLI (\texttt{brief}, \texttt{impact}, \texttt{search}, \texttt{read},
+\texttt{trace}), taught to the agent by an Agent Skill (\texttt{SKILL.md}) that \texttt{omni setup} installs for Claude
+Code, Antigravity and Cursor. The MCP server is an optional extra that forwards to the same daemon and returns the same
+text. Version 1.4.1 differs from 1.4.0 only in a trust-first skill text and a \texttt{--version} flag.
+
+\section{Methodology}
+\label{sec:method}
+
+\textbf{Studies.} Table~\ref{tab:studies} lists the five studies. Each was preregistered before its confirmatory runs,
+and every deviation is recorded in the preregistration or the study report. Studies 1, 3a and 4 make no LLM calls. They
+ran on successive \omni versions, which we name with each result. Study~5 complements the broad studies with a deep
+one: three hard implementation tasks, each run three times per condition, in three harness/model arms.
+
+\begin{table}[t]
+\caption{Studies, sizes and the \omni version each used.}
+\label{tab:studies}
+\small
+\begin{tabular}{@{}llrl@{}}
+\toprule
+\# & Study & $n$ & Version \\
+\midrule
+1 & Blind retrieval, SWE-bench Lite & 224 & v1.3 \\
+2 & Agent localization arena (Track 1) & 100 & v1.3 / v1.3.2 \\
+3a & Polyglot contract audit & 1 repo & v1.3.1 \\
+3b/3c & Polyglot impact; implementation pilot & 28 / 12 & v1.3.1 / v1.3.2 \\
+4 & Code-STALE, real commits & 50 & v1.4.0 \\
+5 & End-to-end matrix, 3 arms & 81 & v1.4.1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Conditions.} C0 is the bare agent. C1 and C2 mount the \cbm~\cite{codebasememory} and Graphify~\cite{graphify}
+MCP servers, C3 mounts \omni's MCP server, and C6 gives the agent the \omni CLI and its skill with no MCP. Within a study
+all conditions share the prompt, the disallowed-tool list and the instructions' shape.
+
+\textbf{Harnesses and authentication.} Agent studies run Claude Code (\texttt{claude -p}) and, in Study~5, the
+Antigravity CLI (\texttt{agy -p}). Every run uses subscription authentication: seven credential variables are removed
+from the harness process and asserted absent from every child environment, and a Claude run whose init event reports
+an API-key source is discarded. Each Antigravity run gets a fresh, empty user profile, so no global rules, skills or MCP
+servers load. Claude Code runs with tool search disabled (\texttt{ENABLE\_TOOL\_SEARCH=false}), so every MCP schema is
+in the prompt from turn~1. A pre-freeze smoke test showed that with tool search enabled, no condition called its MCP
+tools at all. Every run has a hard time limit (1,500\,s in Study~5) after which the process tree is killed.
+
+\textbf{Token accounting.} For Claude Code, total tokens are input + cache creation + cache read + output, and
+non-cached tokens are input + cache creation + output, summed over every \texttt{result} event of the stream. For
+Antigravity, total tokens are input + cache read + output and non-cached tokens are input + output; turns are model
+calls. We checked on multi-turn pilot runs that Antigravity's reported usage equals the sum of its steps and that its
+cache reads are outside its input count. The two formulas differ, so we compare conditions within an arm, never
+across arms.
+
+\textbf{Grading.} Study~1 scores the official LocAgent gold functions~\cite{chen2025locagent}. Study~4 labels each
+commit with Python's own \texttt{ast} module, independently of \omni's tree-sitter hashing. Study~5 reuses three frozen
+5-check graders (route and wire format, schema compatibility, consumer logging, runbook rules and syntax); a run passes
+strictly at 5/5.
+
+\textbf{Statistics.} Retrieval: exact McNemar tests~\cite{mcnemar1947}, Holm correction~\cite{holm1979} over 24 primary
+tests, paired bootstrap CIs~\cite{efron1993bootstrap} (10,000 resamples, seed 42). Track~1: Wilcoxon signed-rank
+tests~\cite{wilcoxon1945} with Holm correction within the preregistered family and within the C6 addendum family.
+Code-STALE: Wilson intervals~\cite{wilson1927}. Study~5: descriptive paired bootstrap CIs over the 9 (case, repeat) pairs
+per comparison and arm, with no hypothesis tests, as preregistered.
+
+\textbf{Addenda and corrections.} Study~5 has three addenda, all committed before the runs they affect.
+\emph{Addendum~1} followed the smoke test. It replaced Antigravity's model for quota and wall time. It also added a
+one-line \texttt{CLAUDE.md} pointer (about 25 tokens) to Claude Code's C6, because Haiku ignored the offered skill in 2/2
+pilot runs. \emph{Addendum~2} moved the matrix from v1.4.0 to v1.4.1 after a pilot A/B of the skill text
+(Section~\ref{sec:deploy}). \emph{Addendum~3} came after Arms~3 and~2. When Claude Code backgrounds a long command it emits
+one \texttt{result} event per resumed segment, and the harness had read only the last one. The corrected parser
+reproduces 26 of the 27 Arm~2 rows. The exception, \texttt{runs-claude-haiku-case2-C0-r3}, was first recorded as 77,710
+total tokens, 2,107 non-cached and 1 turn; its committed stream sums to 1,582,555, 105,476 and 50. We use the corrected
+row and keep the original under \texttt{superseded}. As first recorded, Haiku's C6$-$C0 difference was $-$101.9k
+[$-$420.3k, $+$145.4k] total and $-$3.1k [$-$17.8k, $+$14.3k] non-cached; the correction moves the non-cached interval
+off zero.
+
+\section{Retrieval, Contracts and Freshness (RQ1--RQ2)}
+\label{sec:offline}
+
+\subsection{Study 1: blind retrieval on SWE-bench Lite}
+
+\textbf{Setup.} The 224 LocAgent-filtered SWE-bench Lite~\cite{jimenez2024swebench} instances outside a 50-instance
+development split were run once with \omni v1.3 and the pinned baselines. Each driver sees only the issue text and the
+repository at its base commit and returns ranked files and functions; no LLM is involved.
+
+\textbf{Results.} Table~\ref{tab:retrieval} and Figure~\ref{fig:retrieval}(A) give the results. \omni search reaches
+78.1\% File Acc@5, 69.6\% Module Acc@10 and 46.9\% Function Acc@10. BM25 reaches 63.4\%, 50.0\% and 35.3\%, and dense
+retrieval 68.3\%, 55.4\% and 37.1\%. 23 of 24 primary tests are significant after Holm correction. The exception is
+\omni brief against dense retrieval on File Acc@5 ($+$4.5\pp, $p_\mathrm{Holm}=0.2288$). The pattern is unchanged
+under patch-derived gold and on the 221 issues of at most 8,000 characters. \cbm and Graphify trail on every metric:
+42.0\% and 54.9\% File Acc@5, and 19.6\% and 16.5\% Function Acc@10.
+
+\textbf{Sensitivity: test demotion.} \omni demotes test files and the lexical and dense baselines do not. A post-hoc
+re-scoring with test paths removed from the baselines' rankings (outside the Holm family) shows that this one rule
+explains most of the file-level lead. \omni search keeps $+$0.071 [$+$0.009, $+$0.134] File Acc@5 over tests-dropped
+BM25 but is level with tests-dropped dense retrieval ($+$0.009 [$-$0.049, $+$0.067]). The module-level lead of about
+$+$0.12 to $+$0.14 over both survives with every CI excluding zero.
+
+\textbf{Efficiency.} Figure~\ref{fig:retrieval}(B) shows the ranges. \omni's indexing peak is 586\,MB at the median
+repository group and 1,087\,MB at the worst; Graphify's is 1,911\,MB and 6,072\,MB. Median indexing takes 39.2\,s and a
+query 852\,ms (p50). The harness logged about 60\,MB for \cbm because its indexer runs in a short-lived child process
+that was never sampled. A direct re-measurement on two repositories bounds its true peak by 171\,MB (requests) and
+1,014\,MB (sympy).
+
+\begin{table*}[t]
+\caption{Study 1: localization on 224 blind SWE-bench Lite instances (\omni v1.3).}
+\label{tab:retrieval}
+\resizebox{\textwidth}{!}{\input{tables/tab1_retrieval.tex}}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig2_retrieval_efficiency.pdf}
+\caption{Study 1. (A) Accuracy by driver and level. (B) Indexing peak RAM (median dot, maximum bar) against File
+Acc@5; \cbm is plotted at the upper bounds of the two-repository re-measurement.}
+\label{fig:retrieval}
+\end{figure*}
+
+\subsection{Study 3a: polyglot contracts}
+
+We indexed opentelemetry-demo 3.1.0~\cite{otel-demo} with each tool (Table~\ref{tab:polystale}, top). \omni v1.3.1
+indexed 2,714 symbols across eight languages in 50.5\,s with a 652\,MB peak. It created 21 gRPC, 14 HTTP and 1 Kafka
+contract nodes and linked 22 provider-to-consumer pairs: 17 gRPC, 3 HTTP and 2 Kafka, up from 5 in v1.3. For example,
+\texttt{kafka:orders} links the Go checkout producer to its C\# accounting and Kotlin fraud-detection consumers.
+Contracts with no in-repository counterpart stay unlinked; payment's \texttt{Charge} method, for instance, has no
+provider resolved. \cbm and Graphify index more symbols and languages but have no contract nodes. In the audit, \cbm's 21
+\texttt{HANDLES} edges all connect a \texttt{.proto} rpc to a route node in the same file, with no implementation
+attached, and its inbound \texttt{trace\_path} from \texttt{CartService.GetCart} returned 0 callers. Graphify's largest
+cross-service relations run through generated gRPC stubs. Neither tool produced a provider-to-consumer link resolved to
+handwritten code; we report this as an audit observation, not a matched metric.
+
+\textbf{Downstream (3b, 3c).} The contract graph did not translate into better agent answers at this scale. On seven
+cross-service impact tasks (28 runs, Claude Sonnet), every condition reached service recall 1.0. Complete impact was
+4/7 with no tool and 2/7 with \omni MCP. In a 12-run implementation pilot, every condition scored 5/5. Both ceilings
+motivated Study~5's harder tasks and repeated runs.
+
+\subsection{Study 4: Code-STALE}
+
+\textbf{Setup.} We sampled 50 real commits from five Python projects (django, requests, flask, pytest, sphinx). 25 change
+the logic of an anchored function; 13 only reformat it and 12 change another symbol in the same file. Each commit
+anchors one claim to the function at the parent commit. We then apply the commit and record whether each system marks
+the claim invalid. Ground truth comes from Python's \texttt{ast}.
+
+\textbf{Results.} Table~\ref{tab:polystale} (bottom) and Figure~\ref{fig:iface}(B) give the results. Static memory
+never invalidates, so its recall is 0.00. File SHA-256 invalidates every case, since every sampled commit touches the
+file: recall 1.00, a false-invalidation rate (FIR) of 1.00 and precision 0.50. \omni v1.4.0's AST anchors flag exactly
+the 25 logic changes: precision 1.00, recall 1.00 [0.87, 1.00], FIR 0.00 [0.00, 0.13], F1 1.00. The median per-case sync
+takes 0.053\,s. With 25 cases per class, a perfect score only bounds the true recall above 0.87 and the true FIR below
+0.13. Each case is a one-file project in its own environment, so the result isolates the anchoring mechanism rather
+than a whole-repository sync.
+
+\begin{table}[t]
+\caption{Study 3a (top) and Study 4, Code-STALE (bottom).}
+\label{tab:polystale}
+\resizebox{\columnwidth}{!}{\input{tables/tab3_polyglot_codestale.tex}}
+\end{table}
+
+\section{End-to-End Agents: the Tool-Interface Bottleneck (RQ3--RQ4)}
+\label{sec:agents}
+
+\subsection{Study 2: Track 1 localization arena}
+
+\textbf{Setup.} Claude Sonnet 5.5 localized 20 SWE-bench Lite issues under each of C0, C1, C2, C3 and C6, one attempt
+per cell (100 runs). C3 ran \omni v1.3 and C6 ran v1.3.2, so C6 versus C3 mixes the interface change with small retrieval
+changes. Accuracy is near ceiling (File@5 0.95 to 1.00), so only token and turn comparisons carry power.
+
+\textbf{The eager schema tax.} Table~\ref{tab:track1} and Figure~\ref{fig:iface}(A) give the results. Every MCP
+condition costs more than no tool: C1 $+$169.7\%, C2 $+$63.9\% and C3 $+$54.1\% mean total tokens, all with
+$p_\mathrm{Holm} \le 0.0001$. Part of the cost is visible on turn~1. C3's first prompt is 14,112 tokens against C0's
+8,538 (schemas plus instruction text), and the agent re-reads that prompt from the cache on every later turn.
+
+\textbf{CLI recovery, but not to C0.} The same index as a CLI skill (C6) has a first prompt of 8,904 tokens. C6 uses
+11,643 fewer total tokens than C3 [$-$14,768, $-$8,331], or $-$19.9\% ($p_\mathrm{Holm}=0.0001$), with no
+significant difference in non-cached tokens. C6 still costs 8,893 more than C0 [$+$3,425, $+$14,392],
+$p_\mathrm{Holm}=0.0249$. For a single-repository lookup that grep answers in about four turns, any tool is overhead.
+
+\begin{table*}[t]
+\caption{Study 2: Track 1, 20 SWE-bench Lite instances per condition, Claude Sonnet 5.5.}
+\label{tab:track1}
+\resizebox{\textwidth}{!}{\input{tables/tab2_track1.tex}}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig3_interface_and_staleness.pdf}
+\caption{(A) Study 2: mean total tokens per condition (bars), per-run totals (dots) and the mean first-turn prompt
+(hatched). (B) Study 4: Code-STALE rates with Wilson 95\% intervals.}
+\label{fig:iface}
+\end{figure*}
+
+\subsection{Study 5: the 81-run end-to-end matrix}
+
+\textbf{Setup.} Three frozen implementation tasks run on opentelemetry-demo with \omni v1.4.1 under C0, C3 and C6, three
+repeats each, in three arms: Claude Code with Sonnet 5.5, Claude Code with Haiku 5.5, and Antigravity with Gemini 4
+Hydrogen (medium). \emph{Case~1} adds a storefront endpoint that calls the shipping service, naming both services
+(TypeScript and Rust). \emph{Case~2} adds an optional \texttt{promo\_code} from order placement to ``every downstream
+consumer'' without naming them. The grader requires an additive protobuf change, the Go checkout producer and both
+consumers of \texttt{kafka:orders} (C\# accounting and Kotlin fraud detection). \emph{Case~3} adds a Python helper that
+calls the shipping service ``following all internal platform engineering conventions'', which are documented in a
+16-file runbook folder; C3 and C6 also hold a claim that the case's pre-task refactor has made stale. In C3, Claude Code
+receives a directive as \texttt{CLAUDE.md}; C6 receives the skill and the one-line pointer (Addendum~1). Antigravity's
+C6 gets only the skill. Tables~\ref{tab:arms} and~\ref{tab:cases} and Figure~\ref{fig:matrix} give the results.
+
+\begin{table*}[t]
+\caption{Study 5 per arm: pass rates, cost and paired 95\% bootstrap CIs (\omni v1.4.1).}
+\label{tab:arms}
+\resizebox{\textwidth}{!}{\input{tables/tab4_study5_arms.tex}}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig4_paper_matrix_per_case.pdf}
+\caption{Study 5: mean total tokens per case and condition (log scale), with the three repeats as dots.}
+\label{fig:matrix}
+\end{figure*}
+
+\textbf{Model scale: Haiku gains most.} For Haiku, C6 averages 609,802 total tokens against 1,086,244 for C3 and 878,861
+for C0. C6$-$C3 is $-$476,442 [$-$1,038,130, $-$21,726], or $-$44\%, and its CI excludes zero. Against C0 the total
+difference is $-$31\% ($-$269,059 [$-$593,663, $+$3,073], CI includes zero). The non-cached difference is $-$22\%
+($-$14,583 [$-$26,932, $-$3,147]), and its CI excludes zero. Case~2 drives the effect. There C6 averages 889,314 tokens
+against 1,729,710 for C0 and 2,310,287 for C3: $-$49\% and $-$62\% in means, $-$62\% and $-$74\% in medians. Note that
+Haiku's Case~2 C0 median is the corrected row (Section~\ref{sec:method}). For Sonnet the same comparisons are small and
+uncertain. C6$-$C0 is $-$5,709 [$-$133,815, $+$99,874], and C6$-$C3 is $-$36,588 [$-$130,144, $+$44,524], or $-$10\%.
+
+\textbf{Harness: eager versus lazy MCP.} Under Claude Code, which loads every MCP schema up front in our configuration,
+Haiku's C3 costs 78\% more than its C6 and takes 30.0 turns against 22.8. This fits the Track~1 mechanism: a larger
+fixed prompt is re-read on every turn, and a weaker model takes more turns. Our data cannot separate the schemas from
+C3's longer instruction file, however. Antigravity reads MCP schema files only when it needs them; the pilot shows its
+first five C3 tool calls reading the schema files of the \omni server. In that arm, C3 and C6 cost the same within noise
+(1,345,184 against 1,381,056 mean total tokens; C6$-$C3 $+$35,873 [$-$277,509, $+$315,682]). Both cut turns against C0,
+from 34.3 to 26.6 ($-$22\%) and 26.1 ($-$24\%), and all 27 Antigravity runs pass strictly. With lazy loading, the
+interface stops mattering and the index helps either way.
+
+\textbf{Task boundaries.} Table~\ref{tab:cases} splits the matrix by case. On Case~2, the unnamed cross-service change,
+C6 has the lowest mean cost in all three arms: $-$49\%, $-$15\% and $-$14\% against C0 in mean, and $-$62\%, $-$27\%
+and $-$21\% in median, for Haiku, Sonnet and Antigravity. On Case~1, where the prompt names both services, there is no
+consistent winner: C0 is cheapest for Haiku and C3 for Sonnet and Antigravity. On Case~3, C0 is cheapest in every arm.
+For Sonnet, C3 and C6 cost $+$71\% and $+$67\%, because the agent can list a 16-file folder of short runbooks and read
+it directly. With three repeats per cell, these per-case contrasts are directional; the arm-level intervals in
+Table~\ref{tab:arms} pool the three cases.
+
+\textbf{Success.} Strict pass rates are C0/C3/C6 = 9/9/9 for Antigravity, 7/7/6 for Haiku and 9/8/7 for Sonnet. C6 has
+the lowest strict pass count in both Claude arms. All 10 runs below 5/5 are Claude runs on Case~3 (C0 2, C3 3, C6 5).
+
+\begin{table}[t]
+\caption{Study 5 per case: strict passes and mean token cost.}
+\label{tab:cases}
+\resizebox{\columnwidth}{!}{\input{tables/tab5_study5_per_case.tex}}
+\end{table}
+
+\subsection{Deployment mechanics and error analysis}
+\label{sec:deploy}
+
+\textbf{Skill discovery differs by harness.} In the pilot, Antigravity read the installed
+\texttt{.agents/skills/omnigraph/SKILL.md} on its first tool call in 2/2 C6 runs with no rules file. Claude Code with
+Haiku offered \texttt{.claude/skills/omnigraph} but never invoked it in 2/2 runs and went straight to grep. With the
+one-line \texttt{CLAUDE.md} pointer, both Claude models invoked the skill on turn~1, and in the confirmatory matrix the
+skill was used in 27/27 C6 runs (9/9 per arm). Passive skill discovery cannot be assumed: whether a skill is used
+depends on the harness and the model.
+
+\textbf{Skill wording.} A single-run pilot A/B on Case~1, before the confirmatory matrix, compared the v1.4.0 skill with
+a trust-first text that tells the agent to act on the brief instead of re-reading files. It lowered total tokens by
+25\% on Antigravity (442,132 to 330,631), 32\% on Haiku (331,460 to 226,544) and 5\% on Sonnet (146,515 to 139,423).
+Antigravity's file reads fell from 15 to 6 ($-$60\%). The text shipped unchanged as v1.4.1 (Addendum~2). With one run
+per cell, this is directional evidence only.
+
+\textbf{Case~3 failures.} Of the 10 runs below 5/5, 8 fail the snake\_case wire-format check. Six of these forward the
+caller's \texttt{address} dictionary unchanged instead of building snake\_case keys; the prompt does not define the
+dictionary's shape, while the frozen grader requires explicit keys. Two also send camelCase \texttt{productId}, a real
+contract bug. Three runs (Haiku C3 r1, C6 r1 and C6 r2) fail the runbook-rules check: the
+\texttt{X-Caller-Service} header rule from \texttt{shipping-caller-header.md} never entered their context. Neither the
+brief they ran nor any file they read contained it, so retrieval for their phrasing of the query missed that runbook.
+Part of Case~3's spread is therefore grader strictness rather than agent error.
+
+\section{Related Work}
+\label{sec:related}
+
+\textbf{Code graphs for localization.} RepoGraph~\cite{ouyang2025repograph} and LocAgent~\cite{chen2025locagent} build
+repository graphs and let an LLM traverse them; we use LocAgent's filtered SWE-bench Lite~\cite{jimenez2024swebench}
+instances and metrics but evaluate retrieval with no LLM in the loop, then measure agents separately. \cbm~\cite{codebasememory}
+and Graphify~\cite{graphify} are local graph tools that agents reach through MCP or a skill; we evaluate both as
+baselines at pinned versions.
+
+\textbf{Agent memory.} HippoRAG~\cite{gutierrez2024hipporag} and HippoRAG~2~\cite{gutierrez2025hipporag2} retrieve over
+an LLM-built knowledge graph with personalised PageRank. Zep~\cite{rasmussen2025zep} keeps a temporal knowledge graph
+of conversational facts, and Mem0~\cite{chhikara2025mem0} extracts and updates memories from dialogue. STALE and its
+CUPMem prototype~\cite{chao2026stale} test whether an agent notices that a later message invalidates a remembered fact.
+Code-STALE asks the analogous question for notes about code, with an invalidation signal (the syntax tree) that needs
+no LLM.
+
+\textbf{Tool delivery.} MCP~\cite{mcp2024} standardizes how agents call external tools; Agent
+Skills~\cite{zhang2025skills} load a short manifest and disclose details progressively. To our knowledge, Studies~2 and~5
+are the first controlled comparisons of the same index delivered both ways, across harnesses with eager and lazy schema
+loading.
+
+\section{Threats to Validity}
+\label{sec:threats}
+
+\textbf{Construct.} Total tokens weigh cache reads equally with fresh input, although providers price them differently;
+we therefore also report non-cached tokens, which sometimes disagree (Track~1 C6 versus C3). Study~5's graders are
+strict, and part of Case~3's failures reflect an underspecified dictionary shape rather than wrong behaviour.
+
+\textbf{Internal.} Track~1's C3 and C6 ran different \omni commits (v1.3 and v1.3.2). In Study~5, Claude Code's C3 and
+C6 differ in instruction delivery (a directive file against a one-line pointer plus a skill) as well as in interface;
+this difference is part of the preregistered comparison. Claude Code ran with tool search disabled, so the eager-loading
+result describes that configuration. Haiku's Arm~2 contains one row corrected after collection (Addendum~3); both
+versions are reported. The skill text was refined on pilot data from the same task family before the confirmatory runs.
+
+\textbf{External.} Study~5 has three tasks on one repository. Study~4 is Python only, uses one-file projects and covers
+one class of change. Studies~1 and~2 use Python repositories from SWE-bench Lite. All efficiency numbers come from one
+machine (AMD Ryzen 5 7600X, 15.6\,GB RAM, Windows 11, CPU only). The models and harnesses are live services whose
+behaviour can drift during and after the study.
+
+\textbf{Statistical.} Track~1 has one attempt per cell. Study~5 has 9 pairs per comparison and arm, pairs repeats by
+index (repeats are exchangeable), and its intervals ignore clustering by case; repeat-to-repeat variance is large
+(Figure~\ref{fig:matrix}). Per-case contrasts rest on three runs per cell. The Code-STALE intervals are wide despite the
+perfect score.
+
+\section{Conclusion and Data Availability}
+\label{sec:conclusion}
+
+A local graph index finds the code an issue touches better than lexical, dense and graph baselines, mostly by ranking
+tests and modules sensibly. It links services through their contracts across languages, and with AST anchors it can say
+exactly when a note about code has stopped being true. Whether any of this saves an agent tokens depends on the delivery
+path. For practitioners: (1) prefer a CLI skill to an eagerly loaded MCP server, especially for smaller models; (2) on
+harnesses that load MCP schemas lazily, choose the interface by convenience; (3) add a one-line rules pointer if the
+harness does not discover skills on its own; (4) use the graph for cross-service changes whose consumers the task does
+not name, and skip it for lookups that grep answers and for small documentation folders the agent can read whole; (5)
+anchor team notes to symbols, not files.
+
+\textbf{Artifacts.} \omni v1.4.1 is open source (MIT) at \anon{\url{https://github.com/felipee1/omni-graph}}. The
+benchmark repository \anon{\texttt{omni-graph-bench}} contains the preregistrations, all result rows, agent streams and
+patches, and \texttt{paper/make\_figures.py}, which regenerates every figure and table from the committed results and
+asserts their row counts.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\end{document}

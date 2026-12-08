@@ -80,7 +80,7 @@ def num(value: float, fmt: str = ",.0f") -> str:
 
 
 def pval(value: float) -> str:
-    return "$<0.0001$" if value < 0.0001 else num(value, ".4f")
+    return "$<0.0001$" if round(value, 4) == 0 else num(value, ".4f")
 
 
 def write_table(name: str, columns: str, header: Sequence[str], body: Sequence[Sequence[str]], notes: Sequence[str]) -> Path:
