@@ -21,6 +21,7 @@ from bench.repos import checkout, git, remove
 from bench.run import omni_commit
 
 OUT = RESULTS / "paper_matrix"
+PINNED = "382ae16f7af9c1ae89edbbc1cc11533cf986027f"  # omni-graph-v2 tag v1.4.1
 RUNS = CACHE / "paper"
 STRIPPED = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "GEMINI_API_KEY", "GOOGLE_API_KEY", "VERTEX_API_KEY", "CLAUDECODE",
             "CLAUDE_CODE_ENTRYPOINT")
@@ -80,6 +81,7 @@ def setup(harness: str, condition: str, case: str, workspace: Path, state: Path,
                                  clean_env(env)))
         extra["omni_setup"] = report
         assert (workspace / SKILL_PATH[harness]).is_file(), f"omni setup did not install {SKILL_PATH[harness]}"
+        extra["skill_sha256"] = sha256((workspace / SKILL_PATH[harness]).read_bytes().decode("utf-8"))
         wrote = [p for p in (".mcp.json", ".cursor/mcp.json") if (workspace / p).exists()]
         assert not wrote, f"omni setup wrote MCP files: {wrote}"
         if harness == "claude":
@@ -227,8 +229,8 @@ def run(args: argparse.Namespace) -> None:
             if not r.get("infrastructure_failure")}
     meta = {"omni_graph_version": version("omni-graph"), "omni_graph_commit": omni_commit(), "repo_sha": SHA, "seed": args.seed,
             "timeout_s": args.timeout, "disallowed_tools": DISALLOWED, "matrix": args.out.stem}
-    assert meta["omni_graph_version"] == "1.4.0", f"bench venv has omni-graph {meta['omni_graph_version']}, not 1.4.0"
-    assert meta["omni_graph_commit"].startswith("aa6be3a"), f"omni-graph source is at {meta['omni_graph_commit']}, not aa6be3a"
+    assert meta["omni_graph_version"] == "1.4.1", f"bench venv has omni-graph {meta['omni_graph_version']}, not 1.4.1"
+    assert meta["omni_graph_commit"] == PINNED, f"omni-graph source is at {meta['omni_graph_commit']}, not v1.4.1 {PINNED}"
     args.out.parent.mkdir(parents=True, exist_ok=True)
     pending = [j for j in jobs(args) if (args.harness, args.model, *j) not in done]
     print(f"{len(pending)} runs pending -> {args.out}", flush=True)

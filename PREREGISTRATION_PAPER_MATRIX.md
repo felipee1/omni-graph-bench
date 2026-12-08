@@ -144,3 +144,12 @@ above.
 3. **Micro-smoke before the matrix** (Case 1, one repeat, `results/paper_matrix/smoke_v2.jsonl`, not confirmatory):
    `claude --model haiku` C6 (300 s), `claude --model sonnet` C6 (600 s), `agy --model gemini-4-hydrogen-medium` C0,
    C3 and C6 (1500 s).
+
+## Addendum 2 (2026-12-08, pre-confirmatory; no confirmatory run had started)
+
+The matrix runs on **omni-graph v1.4.1** (omni-graph-v2 tag `v1.4.1`, commit
+`382ae16f7af9c1ae89edbbc1cc11533cf986027f`), installed in the bench venv with the `langs` and `mcp` extras, instead of
+v1.4.0 (`aa6be3a`). v1.4.1 changes only the packaged `omnigraph` `SKILL.md` (trust-first wording) and adds
+`omni --version`; indexing, retrieval and the MCP server are unchanged. Reason: the skill refinement A/B in
+`results/paper_matrix/SMOKE.md` (smoke v3), run on pilot data only. Every condition of every arm uses this one
+install; the harness refuses any other version or commit and records the installed skill's SHA-256 per C6 run.

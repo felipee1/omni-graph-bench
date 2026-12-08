@@ -648,7 +648,7 @@ wheels = [
 
 [[package]]
 name = "omni-graph"
-version = "1.4.0"
+version = "1.4.1"
 source = { directory = "../omni-graph-v2" }
 dependencies = [
     { name = "filelock" },

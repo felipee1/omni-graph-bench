@@ -74,3 +74,23 @@ confirmatory.
   full context, so `cache_read_tokens` is outside `input_tokens`. Same formula as carbon.
 - All five runs were on subscription auth (Claude `apiKeySource: none`; agy OAuth with the isolated profile), reported
   the requested model, graded 5/5 with the frozen `grade_case1`, and left no process behind.
+
+## Skill refinement A/B, smoke v3 (Case 1, C6, 1 repeat), 2026-12-08
+
+`smoke_v3.jsonl`: the three C6 cells rerun with a candidate trust-first `SKILL.md` copied over the installed skill
+(a temporary `--skill-override`, since removed). That candidate shipped unchanged as omni-graph v1.4.1 (`382ae16`);
+the rows' `skill_sha256` (`8b736e0e...`) equals the v1.4.1 packaged skill. v2 rows used the v1.4.0 skill. One run per
+cell: directional only.
+
+| cell | skill | score | total tokens | non-cached | turns | omni CLI calls | read_file / Read | omni sync | wall s |
+|---|---|---|---|---|---|---|---|---|---|
+| agy / hydrogen C6 | v1.4.0 | 5/5 | 442,132 | 68,873 | 17 | 2 | 15 | yes | 87 |
+| agy / hydrogen C6 | v1.4.1 | 5/5 | 330,631 | 57,188 | 14 | 11 | 6 | no | 72 |
+| claude / haiku C6 | v1.4.0 | 5/5 | 331,460 | 33,036 | 18 | 2 | 2 | yes | 80 |
+| claude / haiku C6 | v1.4.1 | 5/5 | 226,544 | 28,376 | 12 | 3 | 0 | no | 71 |
+| claude / sonnet C6 | v1.4.0 | 5/5 | 146,515 | 32,036 | 8 | 3 | 0 | yes | 28 |
+| claude / sonnet C6 | v1.4.1 | 5/5 | 139,423 | 22,839 | 8 | 1 | 0 | no | 25 |
+
+With v1.4.1, agy C6 replaced directory listings, `tsconfig`/`.eslintrc` reads and whole-file reads of other services
+with `omni impact`, `omni search` and `omni read`, and dropped the closing `omni sync`; it still read three sibling or
+config files (`cart.ts`, `checkout.ts`, `package.json`).
