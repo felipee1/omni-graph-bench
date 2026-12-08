@@ -27,6 +27,7 @@ from bench.drivers.codebase_memory import binary as cbm_binary
 from bench.drivers.codebase_memory import isolated_env
 from bench.drivers.graphify import EXE, SCRIPTS, offline_env, run_peak
 from bench.metrics import acc_at, hit_at, predicted
+from bench.omni_cli import cli_env
 from bench.repos import checkout, git, remove
 from bench.run import omni_commit
 
@@ -43,6 +44,7 @@ SOURCES = {
     "C2": "C3's workflow template with graphifyy 0.9.126 MCP tool names (query_graph question, get_node, get_neighbors, shortest_path); "
           "the verbatim upstream antigravity-rules.md block in arena_instructions/upstream/C2.md got 0 MCP calls in smoke2_v2",
     "C3": "task specification (OmniGraph general workflow instruction)",
+    "C6": "C3's instruction rewritten for the omni-cli Bash helper (brief, read-symbol, impact, search); no MCP server",
     "C4": "none; the OmniGraph brief is prepended to the prompt (exploratory pre-hook arm, not in the preregistered family)",
 }
 RUN_TIMEOUT, INDEX_TIMEOUT = 600, 1800
@@ -70,7 +72,7 @@ SERVER_INSTRUCTIONS = {"C4": "",
     "C1": "Graph first: search_graph for symbols, trace_path for relationships, get_code_snippet for source, query_graph for multi-hop, and "
           "get_architecture for overview. Use search_code/grep for literals or coverage gaps. The session project's index auto-refreshes; "
           "re-index others. Check cited-path coverage; paginate.",
-    "C2": "", "C3": "", "C0": ""}
+    "C2": "", "C3": "", "C0": "", "C6": ""}
 STRIPPED_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT")
 OWN_FILES = ("CLAUDE.md", "graphify-out/")
 LIMIT_WORDS = ("hit your", "usage", "rate limit")
@@ -235,6 +237,7 @@ class Mount:
     meta: dict[str, Any] = field(default_factory=dict)
     cleanup: Callable[[], None] = lambda: None
     preamble: str = ""
+    env: dict[str, str] = field(default_factory=dict)
 
 
 def measured(command: list[str], env: dict[str, str], log: Path) -> tuple[float, float, str]:
@@ -288,6 +291,18 @@ def mount_omni(workspace: Path, state: Path, prehook: bool = False) -> Mount:
                  preamble)
 
 
+def mount_omni_cli(workspace: Path, state: Path) -> Mount:
+    # C6: the same OmniGraph index and daemon as C3, reached through the omni-cli Bash helper instead of an MCP server
+    mount = mount_omni(workspace, state)
+    env = cli_env(state, mount.servers["omni"]["env"]["OMNI_HOME"])
+    warm = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "omni_cli.py"), "search", "main"], cwd=workspace,
+                          env=dict(os.environ) | env, capture_output=True, text=True, timeout=300, check=False)
+    if warm.returncode != 0:
+        mount.cleanup()
+        raise RuntimeError(f"omni-cli warm-up failed: {warm.stderr[-400:]}")
+    return Mount({}, {**mount.meta, "interface": "omni-cli via Bash, no MCP server"}, mount.cleanup, env=env)
+
+
 def index_omni(workspace: Path, brief_from: Path | None = None) -> None:
     from omni.tools import dispatch
 
@@ -310,7 +325,7 @@ def index_omni(workspace: Path, brief_from: Path | None = None) -> None:
 
 
 MOUNTS: dict[str, Callable[[Path, Path], Mount]] = {"C1": mount_cbm, "C2": mount_graphify, "C3": mount_omni,
-                                                    "C4": lambda w, s: mount_omni(w, s, prehook=True)}
+                                                    "C4": lambda w, s: mount_omni(w, s, prehook=True), "C6": mount_omni_cli}
 
 
 def kill(pids: set[int]) -> None:
@@ -320,10 +335,10 @@ def kill(pids: set[int]) -> None:
 
 
 def agent(workspace: Path, config: Path, prompt: str, model: str, condition: str = "", disallowed_override: str = "",
-          timeout: int = 0) -> tuple[str, str, int | None, bool, float]:
+          timeout: int = 0, extra_env: dict[str, str] | None = None) -> tuple[str, str, int | None, bool, float]:
     agent_env, disallowed = agent_settings(condition)
     disallowed = disallowed_override or disallowed
-    env = {k: v for k, v in os.environ.items() if k not in STRIPPED_ENV} | agent_env
+    env = {k: v for k, v in os.environ.items() if k not in STRIPPED_ENV} | agent_env | (extra_env or {})
     command = [shutil.which("claude") or "claude", "-p", "--output-format", "stream-json", "--verbose", "--dangerously-skip-permissions",
                "--strict-mcp-config", "--mcp-config", str(config), "--setting-sources", "project,local",
                "--disallowedTools", disallowed, *(["--model", model] if model else [])]
@@ -383,7 +398,7 @@ def run_condition(item: Instance, condition: str, workspace: Path, mount: Mount,
         prompt = f"{PREHOOK_HEAD}\n\n{mount.preamble.strip()}\n\n{PREHOOK_HINT}\n\n{prompt}"
     agent_env, disallowed = agent_settings(condition)
     try:
-        out, err, code, timed_out, seconds = agent(workspace, config, prompt, ctx.args.model, condition)
+        out, err, code, timed_out, seconds = agent(workspace, config, prompt, ctx.args.model, condition, extra_env=mount.env)
     finally:
         mount.cleanup()
     base = summary(out)

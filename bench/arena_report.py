@@ -46,11 +46,16 @@ def table(rows: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+def present(rows: list[dict[str, Any]]) -> list[str]:
+    return [*CONDITIONS, *sorted({r["condition"] for r in rows} - set(CONDITIONS))]
+
+
 def means(rows: list[dict[str, Any]]) -> str:
-    lines = ["| metric | " + " | ".join(CONDITIONS) + " |", "|" + "---|" * (len(CONDITIONS) + 1)]
+    conditions = present(rows)
+    lines = ["| metric | " + " | ".join(conditions) + " |", "|" + "---|" * (len(conditions) + 1)]
     for metric in MEANS:
         cells = []
-        for condition in CONDITIONS:
+        for condition in conditions:
             values = [float(r[metric]) for r in rows if r["condition"] == condition and r.get(metric) is not None]
             cells.append(f"{sum(values) / len(values):.3g} (n={len(values)})" if values else "-")
         lines.append(f"| {metric} | " + " | ".join(cells) + " |")
@@ -58,6 +63,8 @@ def means(rows: list[dict[str, Any]]) -> str:
 
 
 PREREGISTERED = ["total_tokens", "turns", "file_acc@5", "func_acc@5"]
+ADDENDUM = ["total_tokens", "non_cached_tokens"]
+ADDENDUM_SECONDARY = ["file_acc@5", "func_acc@5", "turns", "first_turn_prompt_tokens"]
 SECONDARY = ["non_cached_tokens", "first_turn_prompt_tokens", "wall_seconds", "file_acc@1", "func_acc@1"]
 
 
@@ -80,8 +87,19 @@ def tests(rows: list[dict[str, Any]]) -> str:
         row["holm"] = f"{adjusted:.4f}"
     secondary = [paired(rows, "C3", b, m) for b in ("C1", "C2") for m in PREREGISTERED]
     secondary += [paired(rows, t, "C0", m) for t in ("C1", "C2", "C3") for m in SECONDARY]
+    return rendered(primary + secondary)
+
+
+def addendum(rows: list[dict[str, Any]]) -> str:
+    family = [paired(rows, "C6", b, m) for b in ("C3", "C0") for m in ADDENDUM]
+    for row, adjusted in zip(family, holm([r["p"] for r in family]), strict=True):
+        row["holm"] = f"{adjusted:.4f}"
+    return rendered(family + [paired(rows, "C6", b, m) for b in ("C3", "C0") for m in ADDENDUM_SECONDARY])
+
+
+def rendered(results: list[dict[str, Any]]) -> str:
     lines = ["| treatment | baseline | metric | n | treat | base | diff [95% CI] | test | p | p_holm |", "|" + "---|" * 10]
-    for r in primary + secondary:
+    for r in results:
         lines.append(f"| {r['treatment']} | {r['baseline']} | {r['metric']} | {r['n']} | {r['a']:.4g} | {r['b']:.4g} | "
                      f"{r['diff']:+.4g} [{r['low']:+.4g}, {r['high']:+.4g}] | {r['test']} | {r['p']:.4f} | "
                      f"{r.get('holm', 'secondary')} |")
@@ -93,6 +111,8 @@ def render(path: Path) -> str:
     parts = [f"# Track 1 arena audit: `{path.name}`", "", f"{len(rows)} runs, {len(failed)} unresolved infrastructure failures.", "",
              "## Per-run audit", "", table(rows), "", "## Condition means", "", means(rows), "",
              "## Preregistered tests (PREREGISTRATION_ARENA.md section 6)", "", tests(rows) if rows else "-", "",
+             *(["## Addendum: C6 (PREREGISTRATION_ARENA.md section 9)", "", addendum(rows), ""]
+               if any(r["condition"] == "C6" for r in rows) else []),
              "## Tool sequences", ""]
     for r in rows:
         calls = " -> ".join(r["tool_sequence"])
@@ -117,7 +137,7 @@ def render(path: Path) -> str:
 
 def instruction_texts() -> str:
     parts = ["", "## Instruction texts (CLAUDE.md written into the workspace, verbatim)", ""]
-    for condition in CONDITIONS:
+    for condition in (*CONDITIONS, "C6"):
         text = instruction(condition)
         parts += [f"### {condition}", "", f"Source: {SOURCES[condition]}", ""]
         parts += [f"sha256 `{sha256(text)}`", "", "````markdown", text.rstrip("\n"), "````", ""] if text else ["(no CLAUDE.md)", ""]

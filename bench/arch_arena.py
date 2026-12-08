@@ -13,6 +13,7 @@ from typing import Any
 from bench import arena
 from bench.arena import LIMITED, Audit, agent, append, sha256, tool_audit, usage_limited
 from bench.claude_stream import events, summary
+from bench.omni_cli import cli_env
 from bench.realworld_arena import (
     CASES,
     DISALLOWED,
@@ -142,14 +143,6 @@ def stage(condition: str, name: str, workspace: Path, servers: dict[str, Any], p
             "subscription_auth": audit["api_key_source"] == "none", "model": base["model_reported"], "prompt_sha256": sha256(prompt),
             "instruction_sha256": sha256(instructions) if instructions else None, "files_touched": sorted(dirty(workspace) - before),
             "final_message": str(base["final_message"])[-3000:], "stderr_tail": err[-600:]}
-
-
-def cli_env(state: Path, home: str) -> dict[str, str]:
-    bin_dir = state / "bin"
-    bin_dir.mkdir(parents=True, exist_ok=True)
-    script = f'#!/bin/sh\nexec "{Path(sys.executable).as_posix()}" "{(HERE / "omni_cli.py").as_posix()}" "$@"\n'
-    (bin_dir / "omni-cli").write_bytes(script.encode("utf-8"))
-    return {"OMNI_HOME": home, "OMNI_CLI_SESSION": f"cli-{int(time.time())}", "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
 
 
 def run_c6(case: str, workspace: Path, state: Path) -> list[dict[str, Any]] | None:

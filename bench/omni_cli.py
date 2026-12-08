@@ -1,5 +1,6 @@
 import os
 import sys
+import time
 from pathlib import Path
 
 from omni.mcp import call_daemon, tool_text
@@ -7,6 +8,14 @@ from omni.mcp import call_daemon, tool_text
 # same daemon route and output formatting as the MCP proxy (omni.mcp.call_tool), so C6 sees exactly what C3 sees
 COMMANDS = {"brief": ("omni_brief", "query"), "search": ("omni_search", "query"), "impact": ("omni_impact", "target"),
             "read-symbol": ("omni_read_symbol", "id")}
+
+
+def cli_env(state: Path, home: str) -> dict[str, str]:
+    bin_dir = state / "bin"
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    script = f'#!/bin/sh\nexec "{Path(sys.executable).as_posix()}" "{Path(__file__).resolve().as_posix()}" "$@"\n'
+    (bin_dir / "omni-cli").write_bytes(script.encode("utf-8"))
+    return {"OMNI_HOME": home, "OMNI_CLI_SESSION": f"cli-{int(time.time())}", "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
 
 
 def main(argv: list[str]) -> int:

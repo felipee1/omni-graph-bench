@@ -85,3 +85,28 @@ Per row: total, non-cached, cache-read and cache-creation tokens; first-turn and
 
   Smoke rows are not confirmatory data.
 - **Deviations:** none in data collection. After the run, I added the section 6 tests to `bench/arena_report.py` exactly as specified there, reusing `bench/stats.py` (no change to the protocol).
+
+## 9. Addendum (registered 2026-12-07, before any C6 run): C6, OmniGraph through a CLI skill instead of MCP
+
+- **Condition C6:**
+  - The same OmniGraph index and daemon as C3 (omni-graph-v2 `9af9319`).
+  - No MCP server: the `--mcp-config` file is `{"mcpServers": {}}`.
+  - The model reaches OmniGraph only by running `omni-cli` through Bash. `omni-cli` is `bench/omni_cli.py`, the helper already used for C6 in the real-world arena.
+  - `omni-cli` calls the same daemon route as the MCP proxy and prints the same text, via `omni.mcp.tool_text`.
+  - Its commands are `brief`, `search`, `impact` and `read-symbol`. They map to `omni_brief`, `omni_search`, `omni_impact` and `omni_read_symbol`.
+- **Instruction:** `bench/arena_instructions/C6.md`, 82 words, sha256 `337815b871905cf298f1c240e5b2b769bc2e860fd4c7705a83f1ee0e1c0c347a`. It is C3's instruction with the tool calls rewritten as `omni-cli` commands. Two differences from C3 follow from the helper:
+  - `omni-cli brief` cannot pass `intent="debug"`, so the daemon's default intent applies.
+  - `omni_trace` has no CLI command, so the instruction names only impact and search.
+- **Settings identical to sections 2 and 7:**
+  - the same 20 issues from `results/arena/track1_ids.txt`
+  - `--model sonnet` on subscription auth, with `ANTHROPIC_API_KEY` removed
+  - `--setting-sources project,local` and `--strict-mcp-config`
+  - `ENABLE_TOOL_SEARCH=false` and the identical `--disallowedTools` list
+  - 0 hooks, a 10-minute timeout, and the same prompt template, answer parsing and scoring
+  - rows appended to `results/arena/swe_lite_track1.jsonl` with `condition = "C6"`; existing rows are never rewritten
+- **Known confound:** C0–C3 ran interleaved in one session, while C6 runs later on its own. Any drift in model serving or prompt caching between the two dates is confounded with the condition.
+- **Addendum family (4 tests, Holm–Bonferroni at α = 0.05, two-sided):** C6 against C3 and against C0, each on `total_tokens` and `non_cached_tokens`.
+  - Test: Wilcoxon signed-rank, `zero_method="wilcox"`.
+  - Effect sizes: paired mean difference with a 95% bootstrap CI (10,000 resamples, seed 42).
+- **Secondary, no multiplicity claim:** C6 against C3 and against C0 on File Acc@5 and Func Acc@5 (exact McNemar), turns, and first-turn prompt tokens.
+- **Report:** `python -m bench.arena_report` adds an "Addendum: C6" section whenever C6 rows exist. The section 6 family is unchanged.
