@@ -1,0 +1,63 @@
+diff --git a/compose.yaml b/compose.yaml
+index bf2c484e7..a1b5d7eee 100644
+--- a/compose.yaml
++++ b/compose.yaml
+@@ -622,0 +623 @@ services:
++      - SHIPPING_ADDR
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 98594e78e..101d28660 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -7,0 +8,2 @@
++import http.client
++import json
+@@ -9,0 +12 @@ import random
++import urllib.request
+@@ -41,0 +45,3 @@ first_run = True
++# Platform rule: calls to shipping must time out after 5 seconds or less
++SHIPPING_TIMEOUT_SECONDS = 5
++
+@@ -115,0 +122,43 @@ def get_product_list(request_product_ids):
++def filter_affordable_shipping(product_ids, address, max_shipping_usd):
++    """Return the product IDs that cost at most max_shipping_usd to ship.
++
++    Each product is quoted on its own, with quantity 1, to the given
++    demo_pb2.Address. A product whose quote is unavailable (timeout, HTTP error
++    or malformed response) is left out of the result.
++    """
++    url = f"{must_map_env('SHIPPING_ADDR')}/get-quote"
++    destination = {
++        "street_address": address.street_address,
++        "city": address.city,
++        "state": address.state,
++        "country": address.country,
++        "zip_code": address.zip_code,
++    }
++    affordable_ids = []
++
++    for product_id in product_ids:
++        body = {"address": destination, "items": [{"product_id": product_id, "quantity": 1}]}
++        request = urllib.request.Request(
++            url,
++            data=json.dumps(body).encode("utf-8"),
++            headers={
++                "Content-Type": "application/json",
++                # Platform rule: shipping attributes calls to their caller
++                "X-Caller-Service": "recommendation",
++            },
++            method="POST",
++        )
++        try:
++            with urllib.request.urlopen(request, timeout=SHIPPING_TIMEOUT_SECONDS) as response:
++                cost = json.load(response)["cost_usd"]
++            cost_usd = (cost["units"] * 10**9 + cost["nanos"]) / 10**9
++        except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError) as e:
++            logging.getLogger('main').warning(f"Shipping quote unavailable for product {product_id}: {e}")
++            continue
++
++        if cost_usd <= max_shipping_usd:
++            affordable_ids.append(product_id)
++
++    return affordable_ids
++
++

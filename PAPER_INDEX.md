@@ -17,6 +17,7 @@ per cell; studies 1, 3a and 4 make no LLM calls ($0).
 | 3b | Polyglot Phase 2 | Agent impact recall on cross-service tasks | `PREREGISTRATION_POLYGLOT.md` | `results/polyglot/phase2_report.md`, `phase2.jsonl`, `tasks.json` | 790cb98 | `v2:7b4946b` (v1.3.1) | `uv run python -m bench.polyglot_arena run`, then `... report` |
 | 3c | Real-world implementation cases 1-3 | Feature implementation on opentelemetry-demo, 3 cases x C0-C3 (scored 0-5), plus C6 | `PREREGISTRATION_REALWORLD.md` (99bbbac) | `results/realworld/report.md`, `realworld.jsonl`, `patches/` (12 runs, 65bc1ed); `results/realworld/arch_exp/report.md`, `arch.jsonl` (C5a, C5b, C6 on case 2: cd9f58d; C6 on cases 1 and 3 and the 3-case table: 949b035) | 65bc1ed, cd9f58d, 949b035 | `v2:9af9319` (v1.3.2) | `uv run python -m bench.realworld_arena run`; `uv run python -m bench.arch_arena run --conditions C6`, then `... report` |
 | 4 | Code-STALE (Exp 4) | Does an anchored claim go stale exactly when its function's logic changes? 50 real Python commits, 3 systems, $0 | `PREREGISTRATION_CODE_STALE.md` (abb6b2b) | `results/code_stale/report.md`, `results.jsonl`, `manifest.jsonl` | 33333bc | `v2:aa6be3a` (v1.4.0) | `uv run python -m bench.code_stale` |
+| 5 | Paper matrix (3 harness/model arms) | Tokens, turns and 0-5 score on realworld cases 1-3 for C0 (no tool), C3 (OmniGraph MCP) and C6 (OmniGraph CLI skill via `omni setup`); 3 arms x 3 cases x 3 conditions x 3 repeats = 81 runs, 1500 s limit, subscription auth | `PREREGISTRATION_PAPER_MATRIX.md` (0fc75c2; Addendum 1 6c7f1f2, Addendum 2 c715904, Addendum 3 c068a01) | `results/paper_matrix/report.md`, `runs.jsonl` (81 rows), `streams/`, `patches/`; pilot data in `SMOKE.md` and `smoke*.jsonl` | Arm 3 agy/gemini-4-hydrogen-medium 4f1175e; Arm 2 claude/haiku 91a63d6; Arm 1 claude/sonnet: the commit adding this row | `v2:382ae16` (v1.4.1) | `uv run python -m bench.paper_arena --harness agy --model gemini-4-hydrogen-medium --conditions C0,C3,C6 --cases case1,case2,case3 --repeats 3 --out results/paper_matrix/runs.jsonl` (then `--harness claude --model haiku`, `--model sonnet`), then `uv run python -m bench.paper_report --out results/paper_matrix/runs.jsonl --md results/paper_matrix/report.md` |
 
 ## Headline numbers and where they are
 
@@ -28,6 +29,9 @@ per cell; studies 1, 3a and 4 make no LLM calls ($0).
 | Track 1 C6 vs C0 total tokens | +8.9k (C6 costs more than no tool), p_holm 0.025 | same |
 | Code-STALE OmniGraph precision / recall / FIR | 1.00 / 1.00 [0.87, 1.00] / 0.00 [0.00, 0.13] | `results/code_stale/report.md` |
 | Code-STALE file-hash baseline precision / recall / FIR | 0.50 / 1.00 / 1.00 | same |
+| Paper matrix C6 - C0 total tokens, mean [95% CI]: agy hydrogen / haiku / sonnet | -52.8k [-417.8k, +266.3k] / -101.9k [-420.3k, +145.4k] (as recorded; see caveat) / -5.7k [-133.8k, +99.9k] | `results/paper_matrix/report.md` |
+| Paper matrix C6 - C3 total tokens, mean [95% CI]: agy hydrogen / haiku / sonnet | +35.9k [-277.5k, +315.7k] / -476.4k [-1,038.1k, -21.7k] / -36.6k [-130.1k, +44.5k] | same |
+| Paper matrix strict 5/5, C0 / C3 / C6: agy hydrogen / haiku / sonnet | 9/9/9 of 9; 7/7/6 of 9; 9/8/7 of 9 | same |
 
 ## Caveats that travel with the numbers
 
@@ -36,3 +40,5 @@ per cell; studies 1, 3a and 4 make no LLM calls ($0).
 - Exp 1 codebase-memory peak RAM: the harness logged only its wrapper; directly measured indexer peaks are in the
   report footnote for requests and sympy only.
 - Code-STALE is Python only, on one-file projects, with one environment per case (disclosed deviation).
+- Paper matrix: one row, `runs-claude-haiku-case2-C0-r3`, undercounts tokens (Claude Code emitted 2 `result` events after a backgrounded Bash task; only the last was read). Recorded 77,710 total / 2,107 non-cached / 1 turn; its committed stream sums to 1,582,555 / 105,476 / 50. Left as recorded; with the stream values, haiku C6 - C0 becomes -269.1k [-593.7k, +3.1k] total and -14.6k [-26.9k, -3.1k] non-cached. Fixed for Arm 1 by Addendum 3.
+- Paper matrix: 9 pairs per comparison per arm; arms are not pooled; agy and Claude token totals use different formulas (agy has no cache writes), so compare within an arm only.

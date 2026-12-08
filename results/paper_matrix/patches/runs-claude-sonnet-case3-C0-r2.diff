@@ -1,0 +1,78 @@
+diff --git a/.chloggen/recommendation-affordable-shipping.yaml b/.chloggen/recommendation-affordable-shipping.yaml
+new file mode 100644
+index 000000000..8a33b3a78
+--- /dev/null
++++ b/.chloggen/recommendation-affordable-shipping.yaml
+@@ -0,0 +1,4 @@
++change_type: enhancement
++component: recommendation
++note: Add a `filter_affordable_shipping` helper that filters products by shipping quote. The service now requires `SHIPPING_ADDR`.
++issues: []
+diff --git a/compose.yaml b/compose.yaml
+index bf2c484e7..a1b5d7eee 100644
+--- a/compose.yaml
++++ b/compose.yaml
+@@ -622,0 +623 @@ services:
++      - SHIPPING_ADDR
+diff --git a/src/recommendation/recommendation_server.py b/src/recommendation/recommendation_server.py
+index 98594e78e..a3d7c3912 100644
+--- a/src/recommendation/recommendation_server.py
++++ b/src/recommendation/recommendation_server.py
+@@ -7,0 +8 @@
++import json
+@@ -9,0 +11 @@ import random
++import urllib.request
+@@ -10,0 +13 @@ from concurrent import futures
++from http.client import HTTPException
+@@ -41,0 +45,3 @@ first_run = True
++# Platform rule: calls to shipping need an explicit timeout of 5 seconds or less
++SHIPPING_TIMEOUT_SECONDS = 5
++
+@@ -115,0 +122,44 @@ def get_product_list(request_product_ids):
++def filter_affordable_shipping(product_ids, address, max_shipping_usd):
++    """Return the product IDs that cost at most max_shipping_usd to ship.
++
++    Each product is quoted on its own, with quantity 1, to the given
++    demo_pb2.Address. A product whose quote is unavailable is left out.
++    """
++    max_nanos = round(max_shipping_usd * 1_000_000_000)
++    affordable_ids = []
++    for product_id in product_ids:
++        payload = {
++            "items": [{"product_id": product_id, "quantity": 1}],
++            "address": {
++                "street_address": address.street_address,
++                "city": address.city,
++                "state": address.state,
++                "country": address.country,
++                "zip_code": address.zip_code,
++            },
++        }
++        request = urllib.request.Request(
++            f"{shipping_addr}/get-quote",
++            data=json.dumps(payload).encode("utf-8"),
++            headers={
++                "Content-Type": "application/json",
++                # Platform rule: identify the caller to shipping
++                "X-Caller-Service": "recommendation",
++            },
++            method="POST",
++        )
++        try:
++            with urllib.request.urlopen(request, timeout=SHIPPING_TIMEOUT_SECONDS) as response:
++                cost = json.load(response)["cost_usd"]
++            cost_nanos = cost["units"] * 1_000_000_000 + cost["nanos"]
++        except (OSError, HTTPException, ValueError, KeyError, TypeError) as e:
++            # Platform rule: degrade gracefully, never propagate to the caller
++            logger.warning(f"Shipping quote unavailable for product id:{product_id}: {e}")
++            continue
++
++        if cost_nanos <= max_nanos:
++            affordable_ids.append(product_id)
++
++    return affordable_ids
++
++
+@@ -155,0 +206,2 @@ if __name__ == "__main__":
++    shipping_addr = must_map_env('SHIPPING_ADDR')
++

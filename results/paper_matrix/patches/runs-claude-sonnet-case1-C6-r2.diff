@@ -1,0 +1,95 @@
+diff --git a/src/frontend/gateways/http/Shipping.gateway.ts b/src/frontend/gateways/http/Shipping.gateway.ts
+index fad32645a..44191a93f 100644
+--- a/src/frontend/gateways/http/Shipping.gateway.ts
++++ b/src/frontend/gateways/http/Shipping.gateway.ts
+@@ -4 +4 @@
+-import { Address, CartItem, GetQuoteResponse } from '../../protos/demo';
++import { Address, CartItem, GetQuoteResponse, ShipOrderResponse } from '../../protos/demo';
+@@ -57,0 +58,27 @@ const ShippingGateway = () => ({
++  async shipOrder(itemList: CartItem[], address: Address): Promise<ShipOrderResponse> {
++    const requestBody = {
++      items: transformCartItems(itemList),
++      address: transformAddress(address),
++    };
++
++    const response = await fetch(`${SHIPPING_ADDR}/ship-order`, {
++      method: 'POST',
++      headers: {
++        'Content-Type': 'application/json',
++      },
++      body: JSON.stringify(requestBody),
++    });
++
++    if (!response.ok) {
++      const errorText = await response.text();
++      throw new Error(`HTTP error: ${response.status} ${response.statusText} - ${errorText}`);
++    }
++
++    const data = await response.json();
++
++    if (!data.tracking_id) {
++      throw new Error('Ship order response missing tracking_id field');
++    }
++
++    return { trackingId: data.tracking_id };
++  },
+diff --git a/src/frontend/pages/api/shipping/ship.ts b/src/frontend/pages/api/shipping/ship.ts
+new file mode 100644
+index 000000000..51606331f
+--- /dev/null
++++ b/src/frontend/pages/api/shipping/ship.ts
+@@ -0,0 +1,54 @@
++// Copyright The OpenTelemetry Authors
++// SPDX-License-Identifier: Apache-2.0
++
++import type { NextApiRequest, NextApiResponse } from 'next';
++import InstrumentationMiddleware from '../../../utils/telemetry/InstrumentationMiddleware';
++import ShippingGateway from '../../../gateways/http/Shipping.gateway';
++import { Address, CartItem, Empty, ShipOrderResponse } from '../../../protos/demo';
++
++type TResponse = ShipOrderResponse | Empty | { error: string };
++
++// The shipping service reads quantity as an unsigned 32-bit integer
++const MAX_QUANTITY = 0xffffffff;
++
++const isNonEmptyString = (value: unknown) => typeof value === 'string' && value.trim() !== '';
++
++const isValidItem = (item: unknown) => {
++  const { productId, quantity } = (item ?? {}) as Partial<CartItem>;
++
++  return isNonEmptyString(productId) && Number.isInteger(quantity) && quantity! > 0 && quantity! <= MAX_QUANTITY;
++};
++
++const isValidAddress = (address: unknown) => {
++  const { streetAddress, city, state, country, zipCode } = (address ?? {}) as Partial<Address>;
++
++  return [streetAddress, city, state, country, zipCode].every(isNonEmptyString);
++};
++
++const handler = async ({ method, body }: NextApiRequest, res: NextApiResponse<TResponse>) => {
++  switch (method) {
++    case 'POST': {
++      const { items, address } = (body ?? {}) as { items?: CartItem[]; address?: Address };
++
++      if (!Array.isArray(items) || items.length === 0 || !items.every(isValidItem)) {
++        return res.status(400).json({ error: 'items must be a non-empty array of { productId, quantity }.' });
++      }
++
++      if (!isValidAddress(address)) {
++        return res
++          .status(400)
++          .json({ error: 'address requires streetAddress, city, state, country and zipCode.' });
++      }
++
++      const { trackingId } = await ShippingGateway.shipOrder(items, address!);
++
++      return res.status(200).json({ trackingId });
++    }
++
++    default: {
++      return res.status(405).send('');
++    }
++  }
++};
++
++export default InstrumentationMiddleware(handler);

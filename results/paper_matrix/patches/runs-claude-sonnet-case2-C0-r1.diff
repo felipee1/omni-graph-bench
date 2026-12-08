@@ -1,0 +1,445 @@
+diff --git a/.chloggen/order-promo-code.yaml b/.chloggen/order-promo-code.yaml
+new file mode 100644
+index 000000000..22b7f506c
+--- /dev/null
++++ b/.chloggen/order-promo-code.yaml
+@@ -0,0 +1,5 @@
++change_type: enhancement
++component: checkout
++note: Add an optional `promo_code` to order placement that is published with completed orders and logged by the accounting and fraud-detection services.
++issues: []
++subtext:
+diff --git a/pb/demo.proto b/pb/demo.proto
+index aed0c2ce8..cf27f45b6 100644
+--- a/pb/demo.proto
++++ b/pb/demo.proto
+@@ -213,0 +214,2 @@ message OrderResult {
++    // Optional. Empty when no promo code was applied.
++    string promo_code = 6;
+@@ -234,0 +237,2 @@ message PlaceOrderRequest {
++    // Optional. Empty when no promo code was applied.
++    string promo_code = 7;
+diff --git a/src/accounting/Consumer.cs b/src/accounting/Consumer.cs
+index a8921874d..0d7a4c71d 100644
+--- a/src/accounting/Consumer.cs
++++ b/src/accounting/Consumer.cs
+@@ -88,0 +89,4 @@ internal class Consumer : BackgroundService
++            if (!string.IsNullOrEmpty(order.PromoCode))
++            {
++                Log.OrderPromoCode(_logger, order.OrderId, order.PromoCode);
++            }
+diff --git a/src/accounting/Log.cs b/src/accounting/Log.cs
+index 5202fa969..07dfb6c47 100644
+--- a/src/accounting/Log.cs
++++ b/src/accounting/Log.cs
+@@ -16,0 +17,6 @@ namespace Accounting
++        [LoggerMessage(
++            Level = LogLevel.Information,
++            EventName = "accounting.order.promo_code",
++            Message = "Order {orderId} has promo code: {promoCode}")]
++        public static partial void OrderPromoCode(ILogger logger, string orderId, string promoCode);
++
+diff --git a/src/checkout/genproto/oteldemo/demo.pb.go b/src/checkout/genproto/oteldemo/demo.pb.go
+index 181cb2a0b..26bb56916 100644
+--- a/src/checkout/genproto/oteldemo/demo.pb.go
++++ b/src/checkout/genproto/oteldemo/demo.pb.go
+@@ -1335,2 +1335,4 @@ type OrderResult struct {
+-	unknownFields      protoimpl.UnknownFields
+-	sizeCache          protoimpl.SizeCache
++	// Optional. Empty when no promo code was applied.
++	PromoCode     string `protobuf:"bytes,6,opt,name=promo_code,json=promoCode,proto3" json:"promo_code,omitempty"`
++	unknownFields protoimpl.UnknownFields
++	sizeCache     protoimpl.SizeCache
+@@ -1403,0 +1406,7 @@ func (x *OrderResult) GetItems() []*OrderItem {
++func (x *OrderResult) GetPromoCode() string {
++	if x != nil {
++		return x.PromoCode
++	}
++	return ""
++}
++
+@@ -1457,6 +1466,8 @@ type PlaceOrderRequest struct {
+-	state         protoimpl.MessageState `protogen:"open.v1"`
+-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+-	UserCurrency  string                 `protobuf:"bytes,2,opt,name=user_currency,json=userCurrency,proto3" json:"user_currency,omitempty"`
+-	Address       *Address               `protobuf:"bytes,3,opt,name=address,proto3" json:"address,omitempty"`
+-	Email         string                 `protobuf:"bytes,5,opt,name=email,proto3" json:"email,omitempty"`
+-	CreditCard    *CreditCardInfo        `protobuf:"bytes,6,opt,name=credit_card,json=creditCard,proto3" json:"credit_card,omitempty"`
++	state        protoimpl.MessageState `protogen:"open.v1"`
++	UserId       string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
++	UserCurrency string                 `protobuf:"bytes,2,opt,name=user_currency,json=userCurrency,proto3" json:"user_currency,omitempty"`
++	Address      *Address               `protobuf:"bytes,3,opt,name=address,proto3" json:"address,omitempty"`
++	Email        string                 `protobuf:"bytes,5,opt,name=email,proto3" json:"email,omitempty"`
++	CreditCard   *CreditCardInfo        `protobuf:"bytes,6,opt,name=credit_card,json=creditCard,proto3" json:"credit_card,omitempty"`
++	// Optional. Empty when no promo code was applied.
++	PromoCode     string `protobuf:"bytes,7,opt,name=promo_code,json=promoCode,proto3" json:"promo_code,omitempty"`
+@@ -1531,0 +1543,7 @@ func (x *PlaceOrderRequest) GetCreditCard() *CreditCardInfo {
++func (x *PlaceOrderRequest) GetPromoCode() string {
++	if x != nil {
++		return x.PromoCode
++	}
++	return ""
++}
++
+@@ -2303 +2321 @@ const file_demo_proto_rawDesc = "" +
+-	"\x04cost\x18\x02 \x01(\v2\x0f.oteldemo.MoneyR\x04cost\"\xf9\x01\n" +
++	"\x04cost\x18\x02 \x01(\v2\x0f.oteldemo.MoneyR\x04cost\"\x98\x02\n" +
+@@ -2309 +2327,3 @@ const file_demo_proto_rawDesc = "" +
+-	"\x05items\x18\x05 \x03(\v2\x13.oteldemo.OrderItemR\x05items\"a\n" +
++	"\x05items\x18\x05 \x03(\v2\x13.oteldemo.OrderItemR\x05items\x12\x1d\n" +
++	"\n" +
++	"promo_code\x18\x06 \x01(\tR\tpromoCode\"a\n" +
+@@ -2312 +2332 @@ const file_demo_proto_rawDesc = "" +
+-	"\x05order\x18\x02 \x01(\v2\x15.oteldemo.OrderResultR\x05order\"\xcf\x01\n" +
++	"\x05order\x18\x02 \x01(\v2\x15.oteldemo.OrderResultR\x05order\"\xee\x01\n" +
+@@ -2319 +2339,3 @@ const file_demo_proto_rawDesc = "" +
+-	"creditCard\"A\n" +
++	"creditCard\x12\x1d\n" +
++	"\n" +
++	"promo_code\x18\a \x01(\tR\tpromoCode\"A\n" +
+diff --git a/src/checkout/main.go b/src/checkout/main.go
+index 90e195992..fb5a03a03 100644
+--- a/src/checkout/main.go
++++ b/src/checkout/main.go
+@@ -388,0 +389 @@ func (cs *checkout) PlaceOrder(ctx context.Context, req *pb.PlaceOrderRequest) (
++		PromoCode:          req.GetPromoCode(),
+diff --git a/src/fraud-detection/src/main/kotlin/frauddetection/main.kt b/src/fraud-detection/src/main/kotlin/frauddetection/main.kt
+index 3d8e72fe5..82e6514b7 100644
+--- a/src/fraud-detection/src/main/kotlin/frauddetection/main.kt
++++ b/src/fraud-detection/src/main/kotlin/frauddetection/main.kt
+@@ -71,0 +72,3 @@ fun main() {
++                    if (orders.promoCode.isNotEmpty()) {
++                        logger.info("Order {} has promo code: {}", orders.orderId, orders.promoCode)
++                    }
+diff --git a/src/frontend/components/Cart/CartDetail.tsx b/src/frontend/components/Cart/CartDetail.tsx
+index 4d777e495..7e196c997 100644
+--- a/src/frontend/components/Cart/CartDetail.tsx
++++ b/src/frontend/components/Cart/CartDetail.tsx
+@@ -48,0 +49 @@ const CartDetail = () => {
++        promoCode: '',
+diff --git a/src/frontend/protos/demo.ts b/src/frontend/protos/demo.ts
+index 2a80d07db..dac33aec0 100644
+--- a/src/frontend/protos/demo.ts
++++ b/src/frontend/protos/demo.ts
+@@ -175,0 +176,2 @@ export interface OrderResult {
++  /** Optional. Empty when no promo code was applied. */
++  promoCode: string;
+@@ -188 +190,5 @@ export interface PlaceOrderRequest {
+-  creditCard: CreditCardInfo | undefined;
++  creditCard:
++    | CreditCardInfo
++    | undefined;
++  /** Optional. Empty when no promo code was applied. */
++  promoCode: string;
+@@ -2434 +2440,8 @@ function createBaseOrderResult(): OrderResult {
+-  return { orderId: "", shippingTrackingId: "", shippingCost: undefined, shippingAddress: undefined, items: [] };
++  return {
++    orderId: "",
++    shippingTrackingId: "",
++    shippingCost: undefined,
++    shippingAddress: undefined,
++    items: [],
++    promoCode: "",
++  };
+@@ -2453,0 +2467,3 @@ export const OrderResult: MessageFns<OrderResult> = {
++    if (message.promoCode !== "") {
++      writer.uint32(50).string(message.promoCode);
++    }
+@@ -2509,0 +2526,8 @@ export const OrderResult: MessageFns<OrderResult> = {
++          case 6: {
++            if (tag !== 50) {
++              break;
++            }
++
++            message.promoCode = reader.string();
++            continue;
++          }
+@@ -2546,0 +2571,5 @@ export const OrderResult: MessageFns<OrderResult> = {
++      promoCode: isSet(object.promoCode)
++        ? globalThis.String(object.promoCode)
++        : isSet(object.promo_code)
++        ? globalThis.String(object.promo_code)
++        : "",
+@@ -2566,0 +2596,3 @@ export const OrderResult: MessageFns<OrderResult> = {
++    if (message.promoCode !== "") {
++      obj.promoCode = message.promoCode;
++    }
+@@ -2583,0 +2616 @@ export const OrderResult: MessageFns<OrderResult> = {
++    message.promoCode = object.promoCode ?? "";
+@@ -2676 +2709 @@ function createBasePlaceOrderRequest(): PlaceOrderRequest {
+-  return { userId: "", userCurrency: "", address: undefined, email: "", creditCard: undefined };
++  return { userId: "", userCurrency: "", address: undefined, email: "", creditCard: undefined, promoCode: "" };
+@@ -2695,0 +2729,3 @@ export const PlaceOrderRequest: MessageFns<PlaceOrderRequest> = {
++    if (message.promoCode !== "") {
++      writer.uint32(58).string(message.promoCode);
++    }
+@@ -2751,0 +2788,8 @@ export const PlaceOrderRequest: MessageFns<PlaceOrderRequest> = {
++          case 7: {
++            if (tag !== 58) {
++              break;
++            }
++
++            message.promoCode = reader.string();
++            continue;
++          }
+@@ -2782,0 +2827,5 @@ export const PlaceOrderRequest: MessageFns<PlaceOrderRequest> = {
++      promoCode: isSet(object.promoCode)
++        ? globalThis.String(object.promoCode)
++        : isSet(object.promo_code)
++        ? globalThis.String(object.promo_code)
++        : "",
+@@ -2802,0 +2852,3 @@ export const PlaceOrderRequest: MessageFns<PlaceOrderRequest> = {
++    if (message.promoCode !== "") {
++      obj.promoCode = message.promoCode;
++    }
+@@ -2819,0 +2872 @@ export const PlaceOrderRequest: MessageFns<PlaceOrderRequest> = {
++    message.promoCode = object.promoCode ?? "";
+diff --git a/src/product-catalog/genproto/oteldemo/demo.pb.go b/src/product-catalog/genproto/oteldemo/demo.pb.go
+index 181cb2a0b..26bb56916 100644
+--- a/src/product-catalog/genproto/oteldemo/demo.pb.go
++++ b/src/product-catalog/genproto/oteldemo/demo.pb.go
+@@ -1335,2 +1335,4 @@ type OrderResult struct {
+-	unknownFields      protoimpl.UnknownFields
+-	sizeCache          protoimpl.SizeCache
++	// Optional. Empty when no promo code was applied.
++	PromoCode     string `protobuf:"bytes,6,opt,name=promo_code,json=promoCode,proto3" json:"promo_code,omitempty"`
++	unknownFields protoimpl.UnknownFields
++	sizeCache     protoimpl.SizeCache
+@@ -1403,0 +1406,7 @@ func (x *OrderResult) GetItems() []*OrderItem {
++func (x *OrderResult) GetPromoCode() string {
++	if x != nil {
++		return x.PromoCode
++	}
++	return ""
++}
++
+@@ -1457,6 +1466,8 @@ type PlaceOrderRequest struct {
+-	state         protoimpl.MessageState `protogen:"open.v1"`
+-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+-	UserCurrency  string                 `protobuf:"bytes,2,opt,name=user_currency,json=userCurrency,proto3" json:"user_currency,omitempty"`
+-	Address       *Address               `protobuf:"bytes,3,opt,name=address,proto3" json:"address,omitempty"`
+-	Email         string                 `protobuf:"bytes,5,opt,name=email,proto3" json:"email,omitempty"`
+-	CreditCard    *CreditCardInfo        `protobuf:"bytes,6,opt,name=credit_card,json=creditCard,proto3" json:"credit_card,omitempty"`
++	state        protoimpl.MessageState `protogen:"open.v1"`
++	UserId       string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
++	UserCurrency string                 `protobuf:"bytes,2,opt,name=user_currency,json=userCurrency,proto3" json:"user_currency,omitempty"`
++	Address      *Address               `protobuf:"bytes,3,opt,name=address,proto3" json:"address,omitempty"`
++	Email        string                 `protobuf:"bytes,5,opt,name=email,proto3" json:"email,omitempty"`
++	CreditCard   *CreditCardInfo        `protobuf:"bytes,6,opt,name=credit_card,json=creditCard,proto3" json:"credit_card,omitempty"`
++	// Optional. Empty when no promo code was applied.
++	PromoCode     string `protobuf:"bytes,7,opt,name=promo_code,json=promoCode,proto3" json:"promo_code,omitempty"`
+@@ -1531,0 +1543,7 @@ func (x *PlaceOrderRequest) GetCreditCard() *CreditCardInfo {
++func (x *PlaceOrderRequest) GetPromoCode() string {
++	if x != nil {
++		return x.PromoCode
++	}
++	return ""
++}
++
+@@ -2303 +2321 @@ const file_demo_proto_rawDesc = "" +
+-	"\x04cost\x18\x02 \x01(\v2\x0f.oteldemo.MoneyR\x04cost\"\xf9\x01\n" +
++	"\x04cost\x18\x02 \x01(\v2\x0f.oteldemo.MoneyR\x04cost\"\x98\x02\n" +
+@@ -2309 +2327,3 @@ const file_demo_proto_rawDesc = "" +
+-	"\x05items\x18\x05 \x03(\v2\x13.oteldemo.OrderItemR\x05items\"a\n" +
++	"\x05items\x18\x05 \x03(\v2\x13.oteldemo.OrderItemR\x05items\x12\x1d\n" +
++	"\n" +
++	"promo_code\x18\x06 \x01(\tR\tpromoCode\"a\n" +
+@@ -2312 +2332 @@ const file_demo_proto_rawDesc = "" +
+-	"\x05order\x18\x02 \x01(\v2\x15.oteldemo.OrderResultR\x05order\"\xcf\x01\n" +
++	"\x05order\x18\x02 \x01(\v2\x15.oteldemo.OrderResultR\x05order\"\xee\x01\n" +
+@@ -2319 +2339,3 @@ const file_demo_proto_rawDesc = "" +
+-	"creditCard\"A\n" +
++	"creditCard\x12\x1d\n" +
++	"\n" +
++	"promo_code\x18\a \x01(\tR\tpromoCode\"A\n" +
+diff --git a/src/react-native-app/app/(tabs)/cart.tsx b/src/react-native-app/app/(tabs)/cart.tsx
+index 106ba4816..77a3e68f2 100644
+--- a/src/react-native-app/app/(tabs)/cart.tsx
++++ b/src/react-native-app/app/(tabs)/cart.tsx
+@@ -64,0 +65 @@ export default function Cart() {
++          promoCode: "",
+diff --git a/src/react-native-app/protos/demo.ts b/src/react-native-app/protos/demo.ts
+index c0a2c506b..bc03573da 100644
+--- a/src/react-native-app/protos/demo.ts
++++ b/src/react-native-app/protos/demo.ts
+@@ -178,0 +179,2 @@ export interface OrderResult {
++  /** Optional. Empty when no promo code was applied. */
++  promoCode: string;
+@@ -191 +193,5 @@ export interface PlaceOrderRequest {
+-  creditCard: CreditCardInfo | undefined;
++  creditCard:
++    | CreditCardInfo
++    | undefined;
++  /** Optional. Empty when no promo code was applied. */
++  promoCode: string;
+@@ -2077 +2083,8 @@ function createBaseOrderResult(): OrderResult {
+-  return { orderId: "", shippingTrackingId: "", shippingCost: undefined, shippingAddress: undefined, items: [] };
++  return {
++    orderId: "",
++    shippingTrackingId: "",
++    shippingCost: undefined,
++    shippingAddress: undefined,
++    items: [],
++    promoCode: "",
++  };
+@@ -2096,0 +2110,3 @@ export const OrderResult = {
++    if (message.promoCode !== "") {
++      writer.uint32(50).string(message.promoCode);
++    }
+@@ -2141,0 +2158,7 @@ export const OrderResult = {
++        case 6:
++          if (tag !== 50) {
++            break;
++          }
++
++          message.promoCode = reader.string();
++          continue;
+@@ -2157,0 +2181 @@ export const OrderResult = {
++      promoCode: isSet(object.promoCode) ? globalThis.String(object.promoCode) : "",
+@@ -2177,0 +2202,3 @@ export const OrderResult = {
++    if (message.promoCode !== "") {
++      obj.promoCode = message.promoCode;
++    }
+@@ -2194,0 +2222 @@ export const OrderResult = {
++    message.promoCode = object.promoCode ?? "";
+@@ -2276 +2304 @@ function createBasePlaceOrderRequest(): PlaceOrderRequest {
+-  return { userId: "", userCurrency: "", address: undefined, email: "", creditCard: undefined };
++  return { userId: "", userCurrency: "", address: undefined, email: "", creditCard: undefined, promoCode: "" };
+@@ -2295,0 +2324,3 @@ export const PlaceOrderRequest = {
++    if (message.promoCode !== "") {
++      writer.uint32(58).string(message.promoCode);
++    }
+@@ -2340,0 +2372,7 @@ export const PlaceOrderRequest = {
++        case 7:
++          if (tag !== 58) {
++            break;
++          }
++
++          message.promoCode = reader.string();
++          continue;
+@@ -2356,0 +2395 @@ export const PlaceOrderRequest = {
++      promoCode: isSet(object.promoCode) ? globalThis.String(object.promoCode) : "",
+@@ -2376,0 +2416,3 @@ export const PlaceOrderRequest = {
++    if (message.promoCode !== "") {
++      obj.promoCode = message.promoCode;
++    }
+@@ -2393,0 +2436 @@ export const PlaceOrderRequest = {
++    message.promoCode = object.promoCode ?? "";
+diff --git a/src/recommendation/demo_pb2.py b/src/recommendation/demo_pb2.py
+index a2d80c259..cf258bb63 100644
+--- a/src/recommendation/demo_pb2.py
++++ b/src/recommendation/demo_pb2.py
+@@ -27 +27 @@ _sym_db = _symbol_database.Default()
+-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\ndemo.proto\x12\x08oteldemo\"0\n\x08\x43\x61rtItem\x12\x12\n\nproduct_id\x18\x01 \x01(\t\x12\x10\n\x08quantity\x18\x02 \x01(\x05\"C\n\x0e\x41\x64\x64ItemRequest\x12\x0f\n\x07user_id\x18\x01 \x01(\t\x12 \n\x04item\x18\x02 \x01(\x0b\x32\x12.oteldemo.CartItem\"#\n\x10\x45mptyCartRequest\x12\x0f\n\x07user_id\x18\x01 \x01(\t\"!\n\x0eGetCartRequest\x12\x0f\n\x07user_id\x18\x01 \x01(\t\":\n\x04\x43\x61rt\x12\x0f\n\x07user_id\x18\x01 \x01(\t\x12!\n\x05items\x18\x02 \x03(\x0b\x32\x12.oteldemo.CartItem\"\x07\n\x05\x45mpty\"B\n\x1aListRecommendationsRequest\x12\x0f\n\x07user_id\x18\x01 \x01(\t\x12\x13\n\x0bproduct_ids\x18\x02 \x03(\t\"2\n\x1bListRecommendationsResponse\x12\x13\n\x0bproduct_ids\x18\x01 \x03(\t\"\x81\x01\n\x07Product\x12\n\n\x02id\x18\x01 \x01(\t\x12\x0c\n\x04name\x18\x02 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x03 \x01(\t\x12\x0f\n\x07picture\x18\x04 \x01(\t\x12\"\n\tprice_usd\x18\x05 \x01(\x0b\x32\x0f.oteldemo.Money\x12\x12\n\ncategories\x18\x06 \x03(\t\";\n\x14ListProductsResponse\x12#\n\x08products\x18\x01 \x03(\x0b\x32\x11.oteldemo.Product\"\x1f\n\x11GetProductRequest\x12\n\n\x02id\x18\x01 \x01(\t\"&\n\x15SearchProductsRequest\x12\r\n\x05query\x18\x01 \x01(\t\"<\n\x16SearchProductsResponse\x12\"\n\x07results\x18\x01 \x03(\x0b\x32\x11.oteldemo.Product\"X\n\x0fGetQuoteRequest\x12\"\n\x07\x61\x64\x64ress\x18\x01 \x01(\x0b\x32\x11.oteldemo.Address\x12!\n\x05items\x18\x02 \x03(\x0b\x32\x12.oteldemo.CartItem\"5\n\x10GetQuoteResponse\x12!\n\x08\x63ost_usd\x18\x01 \x01(\x0b\x32\x0f.oteldemo.Money\"Y\n\x10ShipOrderRequest\x12\"\n\x07\x61\x64\x64ress\x18\x01 \x01(\x0b\x32\x11.oteldemo.Address\x12!\n\x05items\x18\x02 \x03(\x0b\x32\x12.oteldemo.CartItem\"(\n\x11ShipOrderResponse\x12\x13\n\x0btracking_id\x18\x01 \x01(\t\"a\n\x07\x41\x64\x64ress\x12\x16\n\x0estreet_address\x18\x01 \x01(\t\x12\x0c\n\x04\x63ity\x18\x02 \x01(\t\x12\r\n\x05state\x18\x03 \x01(\t\x12\x0f\n\x07\x63ountry\x18\x04 \x01(\t\x12\x10\n\x08zip_code\x18\x05 \x01(\t\"<\n\x05Money\x12\x15\n\rcurrency_code\x18\x01 \x01(\t\x12\r\n\x05units\x18\x02 \x01(\x03\x12\r\n\x05nanos\x18\x03 \x01(\x05\"8\n\x1eGetSupportedCurrenciesResponse\x12\x16\n\x0e\x63urrency_codes\x18\x01 \x03(\t\"K\n\x19\x43urrencyConversionRequest\x12\x1d\n\x04\x66rom\x18\x01 \x01(\x0b\x32\x0f.oteldemo.Money\x12\x0f\n\x07to_code\x18\x02 \x01(\t\"\x90\x01\n\x0e\x43reditCardInfo\x12\x1a\n\x12\x63redit_card_number\x18\x01 \x01(\t\x12\x17\n\x0f\x63redit_card_cvv\x18\x02 \x01(\x05\x12#\n\x1b\x63redit_card_expiration_year\x18\x03 \x01(\x05\x12$\n\x1c\x63redit_card_expiration_month\x18\x04 \x01(\x05\"_\n\rChargeRequest\x12\x1f\n\x06\x61mount\x18\x01 \x01(\x0b\x32\x0f.oteldemo.Money\x12-\n\x0b\x63redit_card\x18\x02 \x01(\x0b\x32\x18.oteldemo.CreditCardInfo\"(\n\x0e\x43hargeResponse\x12\x16\n\x0etransaction_id\x18\x01 \x01(\t\"L\n\tOrderItem\x12 \n\x04item\x18\x01 \x01(\x0b\x32\x12.oteldemo.CartItem\x12\x1d\n\x04\x63ost\x18\x02 \x01(\x0b\x32\x0f.oteldemo.Money\"\xb6\x01\n\x0bOrderResult\x12\x10\n\x08order_id\x18\x01 \x01(\t\x12\x1c\n\x14shipping_tracking_id\x18\x02 \x01(\t\x12&\n\rshipping_cost\x18\x03 \x01(\x0b\x32\x0f.oteldemo.Money\x12+\n\x10shipping_address\x18\x04 \x01(\x0b\x32\x11.oteldemo.Address\x12\"\n\x05items\x18\x05 \x03(\x0b\x32\x13.oteldemo.OrderItem\"S\n\x1cSendOrderConfirmationRequest\x12\r\n\x05\x65mail\x18\x01 \x01(\t\x12$\n\x05order\x18\x02 \x01(\x0b\x32\x15.oteldemo.OrderResult\"\x9d\x01\n\x11PlaceOrderRequest\x12\x0f\n\x07user_id\x18\x01 \x01(\t\x12\x15\n\ruser_currency\x18\x02 \x01(\t\x12\"\n\x07\x61\x64\x64ress\x18\x03 \x01(\x0b\x32\x11.oteldemo.Address\x12\r\n\x05\x65mail\x18\x05 \x01(\t\x12-\n\x0b\x63redit_card\x18\x06 \x01(\x0b\x32\x18.oteldemo.CreditCardInfo\":\n\x12PlaceOrderResponse\x12$\n\x05order\x18\x01 \x01(\x0b\x32\x15.oteldemo.OrderResult\"!\n\tAdRequest\x12\x14\n\x0c\x63ontext_keys\x18\x01 \x03(\t\"\'\n\nAdResponse\x12\x19\n\x03\x61\x64s\x18\x01 \x03(\x0b\x32\x0c.oteldemo.Ad\"(\n\x02\x41\x64\x12\x14\n\x0credirect_url\x18\x01 \x01(\t\x12\x0c\n\x04text\x18\x02 \x01(\t\":\n\x04\x46lag\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x02 \x01(\t\x12\x0f\n\x07\x65nabled\x18\x03 \x01(\x08\"\x1e\n\x0eGetFlagRequest\x12\x0c\n\x04name\x18\x01 \x01(\t\"/\n\x0fGetFlagResponse\x12\x1c\n\x04\x66lag\x18\x01 \x01(\x0b\x32\x0e.oteldemo.Flag\"G\n\x11\x43reateFlagRequest\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x02 \x01(\t\x12\x0f\n\x07\x65nabled\x18\x03 \x01(\x08\"2\n\x12\x43reateFlagResponse\x12\x1c\n\x04\x66lag\x18\x01 \x01(\x0b\x32\x0e.oteldemo.Flag\"2\n\x11UpdateFlagRequest\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\x0f\n\x07\x65nabled\x18\x02 \x01(\x08\"\x14\n\x12UpdateFlagResponse\"\x12\n\x10ListFlagsRequest\"1\n\x11ListFlagsResponse\x12\x1c\n\x04\x66lag\x18\x01 \x03(\x0b\x32\x0e.oteldemo.Flag\"!\n\x11\x44\x65leteFlagRequest\x12\x0c\n\x04name\x18\x01 \x01(\t\"\x14\n\x12\x44\x65leteFlagResponse2\xb8\x01\n\x0b\x43\x61rtService\x12\x36\n\x07\x41\x64\x64Item\x12\x18.oteldemo.AddItemRequest\x1a\x0f.oteldemo.Empty\"\x00\x12\x35\n\x07GetCart\x12\x18.oteldemo.GetCartRequest\x1a\x0e.oteldemo.Cart\"\x00\x12:\n\tEmptyCart\x12\x1a.oteldemo.EmptyCartRequest\x1a\x0f.oteldemo.Empty\"\x00\x32}\n\x15RecommendationService\x12\x64\n\x13ListRecommendations\x12$.oteldemo.ListRecommendationsRequest\x1a%.oteldemo.ListRecommendationsResponse\"\x00\x32\xf1\x01\n\x15ProductCatalogService\x12\x41\n\x0cListProducts\x12\x0f.oteldemo.Empty\x1a\x1e.oteldemo.ListProductsResponse\"\x00\x12>\n\nGetProduct\x12\x1b.oteldemo.GetProductRequest\x1a\x11.oteldemo.Product\"\x00\x12U\n\x0eSearchProducts\x12\x1f.oteldemo.SearchProductsRequest\x1a .oteldemo.SearchProductsResponse\"\x00\x32\x9e\x01\n\x0fShippingService\x12\x43\n\x08GetQuote\x12\x19.oteldemo.GetQuoteRequest\x1a\x1a.oteldemo.GetQuoteResponse\"\x00\x12\x46\n\tShipOrder\x12\x1a.oteldemo.ShipOrderRequest\x1a\x1b.oteldemo.ShipOrderResponse\"\x00\x32\xab\x01\n\x0f\x43urrencyService\x12U\n\x16GetSupportedCurrencies\x12\x0f.oteldemo.Empty\x1a(.oteldemo.GetSupportedCurrenciesResponse\"\x00\x12\x41\n\x07\x43onvert\x12#.oteldemo.CurrencyConversionRequest\x1a\x0f.oteldemo.Money\"\x00\x32O\n\x0ePaymentService\x12=\n\x06\x43harge\x12\x17.oteldemo.ChargeRequest\x1a\x18.oteldemo.ChargeResponse\"\x00\x32\x62\n\x0c\x45mailService\x12R\n\x15SendOrderConfirmation\x12&.oteldemo.SendOrderConfirmationRequest\x1a\x0f.oteldemo.Empty\"\x00\x32\\\n\x0f\x43heckoutService\x12I\n\nPlaceOrder\x12\x1b.oteldemo.PlaceOrderRequest\x1a\x1c.oteldemo.PlaceOrderResponse\"\x00\x32\x42\n\tAdService\x12\x35\n\x06GetAds\x12\x13.oteldemo.AdRequest\x1a\x14.oteldemo.AdResponse\"\x00\x32\xff\x02\n\x12\x46\x65\x61tureFlagService\x12@\n\x07GetFlag\x12\x18.oteldemo.GetFlagRequest\x1a\x19.oteldemo.GetFlagResponse\"\x00\x12I\n\nCreateFlag\x12\x1b.oteldemo.CreateFlagRequest\x1a\x1c.oteldemo.CreateFlagResponse\"\x00\x12I\n\nUpdateFlag\x12\x1b.oteldemo.UpdateFlagRequest\x1a\x1c.oteldemo.UpdateFlagResponse\"\x00\x12\x46\n\tListFlags\x12\x1a.oteldemo.ListFlagsRequest\x1a\x1b.oteldemo.ListFlagsResponse\"\x00\x12I\n\nDeleteFlag\x12\x1b.oteldemo.DeleteFlagRequest\x1a\x1c.oteldemo.DeleteFlagResponse\"\x00\x42\x13Z\x11genproto/oteldemob\x06proto3')
++DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\ndemo.proto\x12\x08oteldemo\"0\n\x08\x43\x61rtItem\x12\x12\n\nproduct_id\x18\x01 \x01(\t\x12\x10\n\x08quantity\x18\x02 \x01(\x05\"C\n\x0e\x41\x64\x64ItemRequest\x12\x0f\n\x07user_id\x18\x01 \x01(\t\x12 \n\x04item\x18\x02 \x01(\x0b\x32\x12.oteldemo.CartItem\"#\n\x10\x45mptyCartRequest\x12\x0f\n\x07user_id\x18\x01 \x01(\t\"!\n\x0eGetCartRequest\x12\x0f\n\x07user_id\x18\x01 \x01(\t\":\n\x04\x43\x61rt\x12\x0f\n\x07user_id\x18\x01 \x01(\t\x12!\n\x05items\x18\x02 \x03(\x0b\x32\x12.oteldemo.CartItem\"\x07\n\x05\x45mpty\"B\n\x1aListRecommendationsRequest\x12\x0f\n\x07user_id\x18\x01 \x01(\t\x12\x13\n\x0bproduct_ids\x18\x02 \x03(\t\"2\n\x1bListRecommendationsResponse\x12\x13\n\x0bproduct_ids\x18\x01 \x03(\t\"\x81\x01\n\x07Product\x12\n\n\x02id\x18\x01 \x01(\t\x12\x0c\n\x04name\x18\x02 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x03 \x01(\t\x12\x0f\n\x07picture\x18\x04 \x01(\t\x12\"\n\tprice_usd\x18\x05 \x01(\x0b\x32\x0f.oteldemo.Money\x12\x12\n\ncategories\x18\x06 \x03(\t\";\n\x14ListProductsResponse\x12#\n\x08products\x18\x01 \x03(\x0b\x32\x11.oteldemo.Product\"\x1f\n\x11GetProductRequest\x12\n\n\x02id\x18\x01 \x01(\t\"&\n\x15SearchProductsRequest\x12\r\n\x05query\x18\x01 \x01(\t\"<\n\x16SearchProductsResponse\x12\"\n\x07results\x18\x01 \x03(\x0b\x32\x11.oteldemo.Product\"X\n\x0fGetQuoteRequest\x12\"\n\x07\x61\x64\x64ress\x18\x01 \x01(\x0b\x32\x11.oteldemo.Address\x12!\n\x05items\x18\x02 \x03(\x0b\x32\x12.oteldemo.CartItem\"5\n\x10GetQuoteResponse\x12!\n\x08\x63ost_usd\x18\x01 \x01(\x0b\x32\x0f.oteldemo.Money\"Y\n\x10ShipOrderRequest\x12\"\n\x07\x61\x64\x64ress\x18\x01 \x01(\x0b\x32\x11.oteldemo.Address\x12!\n\x05items\x18\x02 \x03(\x0b\x32\x12.oteldemo.CartItem\"(\n\x11ShipOrderResponse\x12\x13\n\x0btracking_id\x18\x01 \x01(\t\"a\n\x07\x41\x64\x64ress\x12\x16\n\x0estreet_address\x18\x01 \x01(\t\x12\x0c\n\x04\x63ity\x18\x02 \x01(\t\x12\r\n\x05state\x18\x03 \x01(\t\x12\x0f\n\x07\x63ountry\x18\x04 \x01(\t\x12\x10\n\x08zip_code\x18\x05 \x01(\t\"<\n\x05Money\x12\x15\n\rcurrency_code\x18\x01 \x01(\t\x12\r\n\x05units\x18\x02 \x01(\x03\x12\r\n\x05nanos\x18\x03 \x01(\x05\"8\n\x1eGetSupportedCurrenciesResponse\x12\x16\n\x0e\x63urrency_codes\x18\x01 \x03(\t\"K\n\x19\x43urrencyConversionRequest\x12\x1d\n\x04\x66rom\x18\x01 \x01(\x0b\x32\x0f.oteldemo.Money\x12\x0f\n\x07to_code\x18\x02 \x01(\t\"\x90\x01\n\x0e\x43reditCardInfo\x12\x1a\n\x12\x63redit_card_number\x18\x01 \x01(\t\x12\x17\n\x0f\x63redit_card_cvv\x18\x02 \x01(\x05\x12#\n\x1b\x63redit_card_expiration_year\x18\x03 \x01(\x05\x12$\n\x1c\x63redit_card_expiration_month\x18\x04 \x01(\x05\"_\n\rChargeRequest\x12\x1f\n\x06\x61mount\x18\x01 \x01(\x0b\x32\x0f.oteldemo.Money\x12-\n\x0b\x63redit_card\x18\x02 \x01(\x0b\x32\x18.oteldemo.CreditCardInfo\"(\n\x0e\x43hargeResponse\x12\x16\n\x0etransaction_id\x18\x01 \x01(\t\"L\n\tOrderItem\x12 \n\x04item\x18\x01 \x01(\x0b\x32\x12.oteldemo.CartItem\x12\x1d\n\x04\x63ost\x18\x02 \x01(\x0b\x32\x0f.oteldemo.Money\"\xca\x01\n\x0bOrderResult\x12\x10\n\x08order_id\x18\x01 \x01(\t\x12\x1c\n\x14shipping_tracking_id\x18\x02 \x01(\t\x12&\n\rshipping_cost\x18\x03 \x01(\x0b\x32\x0f.oteldemo.Money\x12+\n\x10shipping_address\x18\x04 \x01(\x0b\x32\x11.oteldemo.Address\x12\"\n\x05items\x18\x05 \x03(\x0b\x32\x13.oteldemo.OrderItem\x12\x12\n\npromo_code\x18\x06 \x01(\t\"S\n\x1cSendOrderConfirmationRequest\x12\r\n\x05\x65mail\x18\x01 \x01(\t\x12$\n\x05order\x18\x02 \x01(\x0b\x32\x15.oteldemo.OrderResult\"\xb1\x01\n\x11PlaceOrderRequest\x12\x0f\n\x07user_id\x18\x01 \x01(\t\x12\x15\n\ruser_currency\x18\x02 \x01(\t\x12\"\n\x07\x61\x64\x64ress\x18\x03 \x01(\x0b\x32\x11.oteldemo.Address\x12\r\n\x05\x65mail\x18\x05 \x01(\t\x12-\n\x0b\x63redit_card\x18\x06 \x01(\x0b\x32\x18.oteldemo.CreditCardInfo\x12\x12\n\npromo_code\x18\x07 \x01(\t\":\n\x12PlaceOrderResponse\x12$\n\x05order\x18\x01 \x01(\x0b\x32\x15.oteldemo.OrderResult\"!\n\tAdRequest\x12\x14\n\x0c\x63ontext_keys\x18\x01 \x03(\t\"\'\n\nAdResponse\x12\x19\n\x03\x61\x64s\x18\x01 \x03(\x0b\x32\x0c.oteldemo.Ad\"(\n\x02\x41\x64\x12\x14\n\x0credirect_url\x18\x01 \x01(\t\x12\x0c\n\x04text\x18\x02 \x01(\t\":\n\x04\x46lag\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x02 \x01(\t\x12\x0f\n\x07\x65nabled\x18\x03 \x01(\x08\"\x1e\n\x0eGetFlagRequest\x12\x0c\n\x04name\x18\x01 \x01(\t\"/\n\x0fGetFlagResponse\x12\x1c\n\x04\x66lag\x18\x01 \x01(\x0b\x32\x0e.oteldemo.Flag\"G\n\x11\x43reateFlagRequest\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x02 \x01(\t\x12\x0f\n\x07\x65nabled\x18\x03 \x01(\x08\"2\n\x12\x43reateFlagResponse\x12\x1c\n\x04\x66lag\x18\x01 \x01(\x0b\x32\x0e.oteldemo.Flag\"2\n\x11UpdateFlagRequest\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\x0f\n\x07\x65nabled\x18\x02 \x01(\x08\"\x14\n\x12UpdateFlagResponse\"\x12\n\x10ListFlagsRequest\"1\n\x11ListFlagsResponse\x12\x1c\n\x04\x66lag\x18\x01 \x03(\x0b\x32\x0e.oteldemo.Flag\"!\n\x11\x44\x65leteFlagRequest\x12\x0c\n\x04name\x18\x01 \x01(\t\"\x14\n\x12\x44\x65leteFlagResponse2\xb8\x01\n\x0b\x43\x61rtService\x12\x36\n\x07\x41\x64\x64Item\x12\x18.oteldemo.AddItemRequest\x1a\x0f.oteldemo.Empty\"\x00\x12\x35\n\x07GetCart\x12\x18.oteldemo.GetCartRequest\x1a\x0e.oteldemo.Cart\"\x00\x12:\n\tEmptyCart\x12\x1a.oteldemo.EmptyCartRequest\x1a\x0f.oteldemo.Empty\"\x00\x32}\n\x15RecommendationService\x12\x64\n\x13ListRecommendations\x12$.oteldemo.ListRecommendationsRequest\x1a%.oteldemo.ListRecommendationsResponse\"\x00\x32\xf1\x01\n\x15ProductCatalogService\x12\x41\n\x0cListProducts\x12\x0f.oteldemo.Empty\x1a\x1e.oteldemo.ListProductsResponse\"\x00\x12>\n\nGetProduct\x12\x1b.oteldemo.GetProductRequest\x1a\x11.oteldemo.Product\"\x00\x12U\n\x0eSearchProducts\x12\x1f.oteldemo.SearchProductsRequest\x1a .oteldemo.SearchProductsResponse\"\x00\x32\x9e\x01\n\x0fShippingService\x12\x43\n\x08GetQuote\x12\x19.oteldemo.GetQuoteRequest\x1a\x1a.oteldemo.GetQuoteResponse\"\x00\x12\x46\n\tShipOrder\x12\x1a.oteldemo.ShipOrderRequest\x1a\x1b.oteldemo.ShipOrderResponse\"\x00\x32\xab\x01\n\x0f\x43urrencyService\x12U\n\x16GetSupportedCurrencies\x12\x0f.oteldemo.Empty\x1a(.oteldemo.GetSupportedCurrenciesResponse\"\x00\x12\x41\n\x07\x43onvert\x12#.oteldemo.CurrencyConversionRequest\x1a\x0f.oteldemo.Money\"\x00\x32O\n\x0ePaymentService\x12=\n\x06\x43harge\x12\x17.oteldemo.ChargeRequest\x1a\x18.oteldemo.ChargeResponse\"\x00\x32\x62\n\x0c\x45mailService\x12R\n\x15SendOrderConfirmation\x12&.oteldemo.SendOrderConfirmationRequest\x1a\x0f.oteldemo.Empty\"\x00\x32\\\n\x0f\x43heckoutService\x12I\n\nPlaceOrder\x12\x1b.oteldemo.PlaceOrderRequest\x1a\x1c.oteldemo.PlaceOrderResponse\"\x00\x32\x42\n\tAdService\x12\x35\n\x06GetAds\x12\x13.oteldemo.AdRequest\x1a\x14.oteldemo.AdResponse\"\x00\x32\xff\x02\n\x12\x46\x65\x61tureFlagService\x12@\n\x07GetFlag\x12\x18.oteldemo.GetFlagRequest\x1a\x19.oteldemo.GetFlagResponse\"\x00\x12I\n\nCreateFlag\x12\x1b.oteldemo.CreateFlagRequest\x1a\x1c.oteldemo.CreateFlagResponse\"\x00\x12I\n\nUpdateFlag\x12\x1b.oteldemo.UpdateFlagRequest\x1a\x1c.oteldemo.UpdateFlagResponse\"\x00\x12\x46\n\tListFlags\x12\x1a.oteldemo.ListFlagsRequest\x1a\x1b.oteldemo.ListFlagsResponse\"\x00\x12I\n\nDeleteFlag\x12\x1b.oteldemo.DeleteFlagRequest\x1a\x1c.oteldemo.DeleteFlagResponse\"\x00\x42\x13Z\x11genproto/oteldemob\x06proto3')
+@@ -86,55 +86,55 @@ if not _descriptor._USE_C_DESCRIPTORS:
+-  _globals['_ORDERRESULT']._serialized_end=1853
+-  _globals['_SENDORDERCONFIRMATIONREQUEST']._serialized_start=1855
+-  _globals['_SENDORDERCONFIRMATIONREQUEST']._serialized_end=1938
+-  _globals['_PLACEORDERREQUEST']._serialized_start=1941
+-  _globals['_PLACEORDERREQUEST']._serialized_end=2098
+-  _globals['_PLACEORDERRESPONSE']._serialized_start=2100
+-  _globals['_PLACEORDERRESPONSE']._serialized_end=2158
+-  _globals['_ADREQUEST']._serialized_start=2160
+-  _globals['_ADREQUEST']._serialized_end=2193
+-  _globals['_ADRESPONSE']._serialized_start=2195
+-  _globals['_ADRESPONSE']._serialized_end=2234
+-  _globals['_AD']._serialized_start=2236
+-  _globals['_AD']._serialized_end=2276
+-  _globals['_FLAG']._serialized_start=2278
+-  _globals['_FLAG']._serialized_end=2336
+-  _globals['_GETFLAGREQUEST']._serialized_start=2338
+-  _globals['_GETFLAGREQUEST']._serialized_end=2368
+-  _globals['_GETFLAGRESPONSE']._serialized_start=2370
+-  _globals['_GETFLAGRESPONSE']._serialized_end=2417
+-  _globals['_CREATEFLAGREQUEST']._serialized_start=2419
+-  _globals['_CREATEFLAGREQUEST']._serialized_end=2490
+-  _globals['_CREATEFLAGRESPONSE']._serialized_start=2492
+-  _globals['_CREATEFLAGRESPONSE']._serialized_end=2542
+-  _globals['_UPDATEFLAGREQUEST']._serialized_start=2544
+-  _globals['_UPDATEFLAGREQUEST']._serialized_end=2594
+-  _globals['_UPDATEFLAGRESPONSE']._serialized_start=2596
+-  _globals['_UPDATEFLAGRESPONSE']._serialized_end=2616
+-  _globals['_LISTFLAGSREQUEST']._serialized_start=2618
+-  _globals['_LISTFLAGSREQUEST']._serialized_end=2636
+-  _globals['_LISTFLAGSRESPONSE']._serialized_start=2638
+-  _globals['_LISTFLAGSRESPONSE']._serialized_end=2687
+-  _globals['_DELETEFLAGREQUEST']._serialized_start=2689
+-  _globals['_DELETEFLAGREQUEST']._serialized_end=2722
+-  _globals['_DELETEFLAGRESPONSE']._serialized_start=2724
+-  _globals['_DELETEFLAGRESPONSE']._serialized_end=2744
+-  _globals['_CARTSERVICE']._serialized_start=2747
+-  _globals['_CARTSERVICE']._serialized_end=2931
+-  _globals['_RECOMMENDATIONSERVICE']._serialized_start=2933
+-  _globals['_RECOMMENDATIONSERVICE']._serialized_end=3058
+-  _globals['_PRODUCTCATALOGSERVICE']._serialized_start=3061
+-  _globals['_PRODUCTCATALOGSERVICE']._serialized_end=3302
+-  _globals['_SHIPPINGSERVICE']._serialized_start=3305
+-  _globals['_SHIPPINGSERVICE']._serialized_end=3463
+-  _globals['_CURRENCYSERVICE']._serialized_start=3466
+-  _globals['_CURRENCYSERVICE']._serialized_end=3637
+-  _globals['_PAYMENTSERVICE']._serialized_start=3639
+-  _globals['_PAYMENTSERVICE']._serialized_end=3718
+-  _globals['_EMAILSERVICE']._serialized_start=3720
+-  _globals['_EMAILSERVICE']._serialized_end=3818
+-  _globals['_CHECKOUTSERVICE']._serialized_start=3820
+-  _globals['_CHECKOUTSERVICE']._serialized_end=3912
+-  _globals['_ADSERVICE']._serialized_start=3914
+-  _globals['_ADSERVICE']._serialized_end=3980
+-  _globals['_FEATUREFLAGSERVICE']._serialized_start=3983
+-  _globals['_FEATUREFLAGSERVICE']._serialized_end=4366
++  _globals['_ORDERRESULT']._serialized_end=1873
++  _globals['_SENDORDERCONFIRMATIONREQUEST']._serialized_start=1875
++  _globals['_SENDORDERCONFIRMATIONREQUEST']._serialized_end=1958
++  _globals['_PLACEORDERREQUEST']._serialized_start=1961
++  _globals['_PLACEORDERREQUEST']._serialized_end=2138
++  _globals['_PLACEORDERRESPONSE']._serialized_start=2140
++  _globals['_PLACEORDERRESPONSE']._serialized_end=2198
++  _globals['_ADREQUEST']._serialized_start=2200
++  _globals['_ADREQUEST']._serialized_end=2233
++  _globals['_ADRESPONSE']._serialized_start=2235
++  _globals['_ADRESPONSE']._serialized_end=2274
++  _globals['_AD']._serialized_start=2276
++  _globals['_AD']._serialized_end=2316
++  _globals['_FLAG']._serialized_start=2318
++  _globals['_FLAG']._serialized_end=2376
++  _globals['_GETFLAGREQUEST']._serialized_start=2378
++  _globals['_GETFLAGREQUEST']._serialized_end=2408
++  _globals['_GETFLAGRESPONSE']._serialized_start=2410
++  _globals['_GETFLAGRESPONSE']._serialized_end=2457
++  _globals['_CREATEFLAGREQUEST']._serialized_start=2459
++  _globals['_CREATEFLAGREQUEST']._serialized_end=2530
++  _globals['_CREATEFLAGRESPONSE']._serialized_start=2532
++  _globals['_CREATEFLAGRESPONSE']._serialized_end=2582
++  _globals['_UPDATEFLAGREQUEST']._serialized_start=2584
++  _globals['_UPDATEFLAGREQUEST']._serialized_end=2634
++  _globals['_UPDATEFLAGRESPONSE']._serialized_start=2636
++  _globals['_UPDATEFLAGRESPONSE']._serialized_end=2656
++  _globals['_LISTFLAGSREQUEST']._serialized_start=2658
++  _globals['_LISTFLAGSREQUEST']._serialized_end=2676
++  _globals['_LISTFLAGSRESPONSE']._serialized_start=2678
++  _globals['_LISTFLAGSRESPONSE']._serialized_end=2727
++  _globals['_DELETEFLAGREQUEST']._serialized_start=2729
++  _globals['_DELETEFLAGREQUEST']._serialized_end=2762
++  _globals['_DELETEFLAGRESPONSE']._serialized_start=2764
++  _globals['_DELETEFLAGRESPONSE']._serialized_end=2784
++  _globals['_CARTSERVICE']._serialized_start=2787
++  _globals['_CARTSERVICE']._serialized_end=2971
++  _globals['_RECOMMENDATIONSERVICE']._serialized_start=2973
++  _globals['_RECOMMENDATIONSERVICE']._serialized_end=3098
++  _globals['_PRODUCTCATALOGSERVICE']._serialized_start=3101
++  _globals['_PRODUCTCATALOGSERVICE']._serialized_end=3342
++  _globals['_SHIPPINGSERVICE']._serialized_start=3345
++  _globals['_SHIPPINGSERVICE']._serialized_end=3503
++  _globals['_CURRENCYSERVICE']._serialized_start=3506
++  _globals['_CURRENCYSERVICE']._serialized_end=3677
++  _globals['_PAYMENTSERVICE']._serialized_start=3679
++  _globals['_PAYMENTSERVICE']._serialized_end=3758
++  _globals['_EMAILSERVICE']._serialized_start=3760
++  _globals['_EMAILSERVICE']._serialized_end=3858
++  _globals['_CHECKOUTSERVICE']._serialized_start=3860
++  _globals['_CHECKOUTSERVICE']._serialized_end=3952
++  _globals['_ADSERVICE']._serialized_start=3954
++  _globals['_ADSERVICE']._serialized_end=4020
++  _globals['_FEATUREFLAGSERVICE']._serialized_start=4023
++  _globals['_FEATUREFLAGSERVICE']._serialized_end=4406
