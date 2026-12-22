@@ -1,5 +1,7 @@
 # omni-graph-bench
 
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25537374-1682D4)](https://doi.org/10.5281/zenodo.25537374)
+
 The reproducibility artifact for the OmniGraph paper. It contains the harnesses, frozen preregistrations, raw
 results, agent transcripts and patches behind every number in the paper. OmniGraph itself is at
 <https://github.com/felipee1/omni-graph>.
@@ -107,6 +109,21 @@ from the committed rows without any model call.
   `omnigraph_search`. All run locally with zero LLM calls, each in a worker process killed on timeout.
 - **Statistics** (`bench/stats.py`). Paired bootstrap 95% CIs (10,000 resamples, seed 42), exact McNemar for
   `Acc@k`, Wilcoxon signed-rank for `Recall@10` and `MRR`, Holm over the primary family.
+
+## Paper and citation
+
+Santos, F. S. C. dos (2026). *OmniGraph: Local-First Polyglot Code Graphs and Change-Aware Notes for Coding Agents*. Preprint, Zenodo. <https://doi.org/10.5281/zenodo.25537374>
+
+```bibtex
+@misc{santos2026omnigraph,
+  author    = {Santos, Felipe Stefani Correia dos},
+  title     = {{OmniGraph}: Local-First Polyglot Code Graphs and Change-Aware Notes for Coding Agents},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25537374},
+  url       = {https://doi.org/10.5281/zenodo.25537374}
+}
+```
 
 ## License
 
